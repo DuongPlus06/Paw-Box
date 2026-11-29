@@ -6,9 +6,15 @@ if (cardForm) {
   const expiry = cardForm.querySelector('[data-expiry]')
   const cvv = cardForm.querySelector('[data-cvv]')
   const error = cardForm.querySelector('[data-demo-card-error]')
-  expiry.addEventListener('input', () => {
+  const formatExpiry = () => {
     const digits = expiry.value.replace(/\D/g, '').slice(0, 4)
     expiry.value = digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits
+  }
+  let expiryComposing = false
+  expiry.addEventListener('compositionstart', () => { expiryComposing = true })
+  expiry.addEventListener('compositionend', () => { expiryComposing = false; formatExpiry() })
+  expiry.addEventListener('input', event => {
+    if (!expiryComposing && !event.isComposing) formatExpiry()
   })
   const dialog = cardForm.closest('dialog')
   for (const button of document.querySelectorAll('[data-open-card], [data-payment-add]')) {
@@ -38,12 +44,16 @@ if (cardForm) {
     if (event.target.value === 'card') dialog.showModal()
   })
   for (const field of [pan, cvv]) field.addEventListener('input', () => {
-    field.value = field.value.replace(/\D/g, '')
+    const before = field.value
+    const digitPosition = before.slice(0, field.selectionStart).replace(/\D/g, '').length
+    const digits = before.replace(/\D/g, '').slice(0, field === pan ? 16 : 3)
+    field.value = field === pan ? digits.replace(/(\d{4})(?=\d)/g, '$1 ') : digits
+    const caret = field === pan ? Math.min(field.value.length, digitPosition + Math.floor(Math.max(0, digitPosition - 1) / 4)) : digits.length
+    field.setSelectionRange(caret, caret)
     const brand = pan.value.startsWith('4') ? 'Visa' : /^5[1-5]/.test(pan.value) ? 'Mastercard' : ''
     const mark = cardForm.querySelector('[data-card-brand]')
     mark.textContent = brand
     mark.className = brand ? 'card-logo ' + brand.toLowerCase() : ''
-    cardForm.querySelector('[data-pan-count]').textContent = pan.value.length + '/16 chữ số'
     error.hidden = true
   })
   cardForm.querySelector('[data-save-demo-card]').disabled = false
