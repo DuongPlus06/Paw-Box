@@ -14,7 +14,7 @@ const cookieOptions = req => ({ httpOnly: true, sameSite: 'lax', secure: req.sec
 
 export const accountLoginURL = target => '/account/login?' + new URLSearchParams({ next: target })
 function returnTo(target) {
-  if (target === '/checkout') return target
+  if (target === '/checkout' || target === '/account/settings') return target
   if (typeof target === 'string' && /^\/subscription(?:\?product=[a-z0-9-]+)?$/.test(target)) return target
   return '/account'
 }
@@ -183,6 +183,46 @@ export function createAccounts(db, transaction, publicOrigin) {
       const connected = new Set(identities.all(req.user.id).map(row => row.provider))
       const error = Object.hasOwn(errorMessages, req.query.error) ? errorMessages[req.query.error] : ''
       return page(req, res, 'Tài khoản của bạn', ui.account(req.user, orders, providers, connected, error, req.query.linked === '1'))
+    })
+    const settings = (req, res, error = '', status = 200) => {
+      const account = db.prepare('SELECT name,password_hash FROM accounts WHERE id=?').get(req.user.id)
+      return page(req, res, 'Cài đặt tài khoản', ui.accountSettings(account.name, Boolean(account.password_hash), req.query.saved, error), status)
+    }
+    app.get('/account/settings', (req, res) => req.user ? settings(req, res) : res.redirect(accountLoginURL('/account/settings')))
+    app.post('/account/settings/name', (req, res) => {
+      if (!req.user) return res.redirect(303, accountLoginURL('/account/settings'))
+      const name = value(req.body?.name, 121)
+      if (!name || name.length > 120) return settings(req, res, 'Nhập tên từ 1 đến 120 ký tự.', 400)
+      db.prepare('UPDATE accounts SET name=? WHERE id=?').run(name, req.user.id)
+      return res.redirect(303, '/account/settings?saved=name')
+    })
+    app.post('/account/settings/password', async (req, res) => {
+      if (!req.user) return res.redirect(303, accountLoginURL('/account/settings'))
+      const { current, password, confirmation } = req.body || {}
+      if (typeof current !== 'string' || current.length > 128 || typeof password !== 'string' ||
+          password.length < 10 || password.length > 128 || password !== confirmation || current === password) {
+        return settings(req, res, 'Mật khẩu mới phải khác mật khẩu hiện tại, dài từ 10 đến 128 ký tự và khớp phần xác nhận.', 400)
+      }
+      if (!limit('password:' + req.user.id)) return settings(req, res, 'Hãy thử lại sau 15 phút.', 429)
+      const account = db.prepare('SELECT salt,password_hash FROM accounts WHERE id=?').get(req.user.id)
+      if (!account.password_hash) return settings(req, res, 'Hãy quản lý mật khẩu tại Google hoặc Facebook.', 400)
+      const previous = await digestPassword(current, account.salt)
+      if (!timingSafeEqual(previous, Buffer.from(account.password_hash, 'hex'))) {
+        return settings(req, res, 'Mật khẩu hiện tại chưa đúng.', 400)
+      }
+      const salt = randomBytes(24).toString('hex')
+      const next = (await digestPassword(password, salt)).toString('hex')
+      const updated = transaction(() => {
+        if (!session.get(hash(req.accountToken), Date.now())) return false
+        const result = db.prepare('UPDATE accounts SET salt=?,password_hash=? WHERE id=? AND password_hash=?')
+          .run(salt, next, req.user.id, account.password_hash)
+        if (result.changes) db.prepare('DELETE FROM account_sessions WHERE user_id=? AND token_hash<>?')
+          .run(req.user.id, hash(req.accountToken))
+        return Boolean(result.changes)
+      })
+      if (!updated) return settings(req, res, 'Phiên đăng nhập hoặc mật khẩu đã thay đổi. Vui lòng đăng nhập lại.', 409)
+      attempts.delete('password:' + req.user.id)
+      return res.redirect(303, '/account/settings?saved=password')
     })
 
     const callbackUri = provider => publicOrigin + '/auth/' + provider + '/callback'

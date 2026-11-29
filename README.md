@@ -42,6 +42,13 @@ Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start
 
 Khách đã có tài khoản nên đăng nhập trước rồi chọn **Liên kết** trong trang tài khoản để dùng Google hoặc Facebook với cùng lịch sử. Khi triển khai lại, gắn Volume cho SQLite để giữ lịch sử đơn hàng, địa chỉ refill và tài khoản.
 
+Trên Railway, dùng `PUBLIC_URL=https://paw-box-production.up.railway.app`. Đăng ký hai callback sau trong bảng điều khiển của từng ứng dụng, rồi lưu các biến tương ứng trong **Railway → Variables** và triển khai lại.
+
+- Google — `https://paw-box-production.up.railway.app/auth/google/callback`
+- Facebook — `https://paw-box-production.up.railway.app/auth/facebook/callback`
+
+Trong **Tài khoản → Cài đặt tài khoản**, khách có thể sửa tên hiển thị. Tài khoản email cần nhập mật khẩu hiện tại để đổi mật khẩu. Khi đổi thành công, phiên hiện tại được giữ và các phiên đăng nhập khác được thu hồi.
+
 ## Ảnh giao diện
 
 Ảnh trong [public/images](public/images) được tạo bằng ImageGen tích hợp và tối ưu sang JPEG. Bộ prompt dùng các mô tả sau.

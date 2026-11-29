@@ -307,7 +307,7 @@ const accountDate = date => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'mediu
 export function account(user, orders, providers, connected, error, linked) {
   return `<div class="wrap inner">${heading('Tài khoản','Tài khoản của bạn')}<div class="account-grid">
     <aside class="panel form-stack"><h2>${e(user.name)}</h2>${user.email ? `<p class="account-email">${e(user.email)}</p>` : ''}
-    ${button('/subscription','Quản lý refill')}<form method="post" action="/account/logout"><button class="button outline">Đăng xuất</button></form>
+    ${button('/subscription','Quản lý refill')}${button('/account/settings','Cài đặt tài khoản','outline')}<form method="post" action="/account/logout"><button class="button outline">Đăng xuất</button></form>
     ${notice(error,'error')}${linked ? notice('Đã liên kết tài khoản.','success') : ''}
     ${providers.length ? `<div class="account-connections"><h3>Phương thức đăng nhập</h3>${providers.map(({key,label}) => connected.has(key)
       ? `<p>${e(label)} · Đã liên kết</p>`
@@ -315,6 +315,21 @@ export function account(user, orders, providers, connected, error, linked) {
     </aside><section class="panel account-orders"><h2>Lịch sử mua hàng</h2>${orders.length ? orders.map(o => `<a class="history-row" href="/order/${e(o.code)}">
       <div><strong>${e(o.code)}</strong><p>${e(accountDate(o.created))} · ${e(orderStates[o.status])}</p><p>${o.items.map(item => e(item.name) + ' × ' + item.quantity).join(', ')}</p></div><span>${money(o.total)} ${icon('chevron',18)}</span></a>`).join('') :
       `<p>Bạn chưa có đơn hàng.</p>${button('/shop','Khám phá cửa hàng','outline')}`}</section></div></div>`
+}
+export function accountSettings(name, hasPassword, saved, error) {
+  return `<div class="wrap inner">${crumb('Tài khoản','/account')}${heading('','Cài đặt tài khoản')}
+    ${notice(error,'error')}${saved === 'name' ? notice('Đã cập nhật tên.','success') : ''}
+    ${saved === 'password' ? notice('Đã đổi mật khẩu và đăng xuất các phiên khác.','success') : ''}
+    <div class="find-grid"><form class="panel form-stack" method="post" action="/account/settings/name">
+    <h2>Tên hiển thị</h2>${input('name','Họ và tên',name,'required maxlength="120" autocomplete="name"')}
+    <button class="button primary">Lưu tên</button></form>
+    ${hasPassword ? `<form class="panel form-stack" method="post" action="/account/settings/password"><h2>Đổi mật khẩu</h2>
+    ${input('current','Mật khẩu hiện tại','','type="password" required maxlength="128" autocomplete="current-password"')}
+    ${input('password','Mật khẩu mới','','type="password" required minlength="10" maxlength="128" autocomplete="new-password"')}
+    ${input('confirmation','Nhập lại mật khẩu mới','','type="password" required minlength="10" maxlength="128" autocomplete="new-password"')}
+    <button class="button primary">Đổi mật khẩu</button></form>` :
+    '<section class="panel"><h2>Mật khẩu</h2><p>Tài khoản đăng nhập qua Google hoặc Facebook. Đổi mật khẩu tại dịch vụ bạn đang dùng.</p></section>'}
+    </div></div>`
 }
 export function admin(ps, gs, os, ms, ss, saved, error) {
   return `<div class="wrap inner admin">${heading('Paw&Box','Quản trị cửa hàng')}<div class="admin-nav"><a class="chip" href="#san-pham">Sản phẩm · ${ps.length}</a><a class="chip" href="#bai-viet">Bài viết · ${gs.length}</a><a class="chip" href="#don-hang">Đơn hàng · ${os.length}</a><a class="chip" href="#dinh-ky">Định kỳ · ${ss.length}</a><a class="chip" href="#phan-hoi">Phản hồi · ${ms.length}</a><form method="post" action="/admin/logout"><button class="button outline">Đăng xuất</button></form></div>${notice(saved ? 'Đã lưu thay đổi.' : error,saved ? 'success' : 'error')}
