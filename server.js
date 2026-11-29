@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { products, guides, needs } from './catalog.js'
 import { guidePosts } from './guide-posts.js'
+import { accountLoginURL, createAccounts, migrateAccounts, validEmail } from './accounts.js'
 import {
   catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
 } from './food-catalog.js'
@@ -93,8 +94,10 @@ transaction(() => {
   }
   migrateFoodPackaging(db)
   migrateCatalogExpansion(db)
+  migrateAccounts(db)
 })
 
+const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
 if (!password) {
@@ -126,6 +129,7 @@ app.use((req, res, next) => {
   req.secureCookie = Boolean(secure)
   if (req.sid !== cookies.paw_cart) res.cookie('paw_cart', req.sid, { httpOnly: true, sameSite: 'lax', secure, maxAge: 30 * 86400000 })
   req.adminToken = cookies.paw_admin || ''
+  accounts.identify(req, cookies)
   next()
 })
 app.use(express.urlencoded({ extended: false, limit: '64kb' }))
@@ -156,7 +160,7 @@ const totals = cart => {
   return { subtotal, shipping, total: subtotal + shipping }
 }
 const available = p => p.active && p.quantity <= p.stock
-const page = (req, res, title, main, status = 200) => res.status(status).send(ui.layout(title, main, req.path, count(req.sid)))
+const page = (req, res, title, main, status = 200) => res.status(status).send(ui.layout(title, main, req.path, count(req.sid), req.user))
 const missing = (req, res) => page(req, res, 'Trang chưa tìm thấy', ui.notFound(), 404)
 const str = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : ''
 const int = (value, max) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
@@ -231,33 +235,55 @@ app.get('/policies', (req, res) => page(req, res, 'Chính sách', ui.policies())
 
 const subscriptionRows = db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name,
     json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
-    WHERE s.sid=? ORDER BY s.created DESC, s.rowid DESC`)
+    WHERE s.user_id=? OR (s.user_id IS NULL AND s.sid=?) ORDER BY s.created DESC, s.rowid DESC`)
+const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
+const latestOrder = id => {
+  const row = db.prepare('SELECT document FROM orders WHERE user_id=? ORDER BY rowid DESC LIMIT 1').get(id)
+  return row ? JSON.parse(row.document) : {}
+}
 const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
-  ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.sid), form, req.query.status, error), status)
-app.get('/subscription', (req, res) => renderSubscriptions(req, res, { slug: str(req.query.product) }))
+  ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
+    req.user, accountLoginURL(subscriptionPath(form.slug || ''))), status)
+app.get('/subscription', (req, res) => {
+  const previous = req.user && latestOrder(req.user.id)
+  return renderSubscriptions(req, res, { name: req.user?.name, email: req.user?.email, address: previous?.address, slug: str(req.query.product, 80) })
+})
 app.post('/subscription', (req, res) => {
-  const form = fields(req.body || {}, 'slug name email interval policy', 200)
-  if (!form.name || form.name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ||
+  const form = fields(req.body || {}, 'slug name email interval policy address', 351)
+  if (!req.user) return res.redirect(303, accountLoginURL(subscriptionPath(form.slug)))
+  if (!form.name || form.name.length > 120 || !validEmail(form.email) || !form.address || form.address.length > 350 ||
     !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
-    return renderSubscriptions(req, res, form, 'Hãy chọn chu kỳ, nhập tên, email hợp lệ và xác nhận điều kiện demo.', 400)
+    return renderSubscriptions(req, res, form, 'Hãy kiểm tra tên, email, địa chỉ giao, chu kỳ và xác nhận điều kiện đăng ký.', 400)
   }
   const result = transaction(() => {
     if (!isRecurring(product(form.slug))) return 'Chọn một sản phẩm đang có tùy chọn giao định kỳ.'
-    const existing = db.prepare("SELECT code FROM subscriptions WHERE sid=? AND slug=? AND status='requested'").get(req.sid, form.slug)
+    const existing = db.prepare("SELECT code FROM subscriptions WHERE user_id=? AND slug=? AND status='requested'").get(req.user.id, form.slug)
     if (existing) return 'Bạn đã có một đăng ký cho sản phẩm này. Hãy xem danh sách bên dưới để quản lý.'
     const code = 'SUB-' + randomBytes(6).toString('hex').toUpperCase()
-    db.prepare('INSERT INTO subscriptions(code,sid,slug,name,email,interval_days) VALUES (?,?,?,?,?,?)')
-      .run(code, req.sid, form.slug, form.name, form.email, Number(form.interval))
+    db.prepare('INSERT INTO subscriptions(code,sid,slug,name,email,interval_days,user_id,address) VALUES (?,?,?,?,?,?,?,?)')
+      .run(code, req.sid, form.slug, form.name, form.email, Number(form.interval), req.user.id, form.address)
     return ''
   })
   if (result) return renderSubscriptions(req, res, form, result, 400)
   return res.redirect(303, '/subscription?status=created#dang-ky-cua-ban')
 })
 app.post('/subscription/cancel', (req, res) => {
-  const updated = db.prepare("UPDATE subscriptions SET status='cancelled' WHERE code=? AND sid=? AND status='requested'")
-    .run(str(req.body?.code), req.sid)
+  if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
+  const updated = db.prepare("UPDATE subscriptions SET status='cancelled' WHERE code=? AND user_id=? AND status='requested'")
+    .run(str(req.body?.code), req.user.id)
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, '/subscription?status=cancelled#dang-ky-cua-ban')
+})
+app.post('/subscription/edit', (req, res) => {
+  if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
+  const { code, address, interval } = fields(req.body || {}, 'code address interval', 351)
+  if (!address || address.length > 350 || !Object.hasOwn(intervals, interval)) {
+    return renderSubscriptions(req, res, {}, 'Nhập địa chỉ giao và chọn chu kỳ hợp lệ.', 400)
+  }
+  const updated = db.prepare("UPDATE subscriptions SET address=?,interval_days=? WHERE code=? AND user_id=? AND status='requested'")
+    .run(address, Number(interval), code, req.user.id)
+  if (!updated.changes) return missing(req, res)
+  return res.redirect(303, '/subscription?status=updated#dang-ky-cua-ban')
 })
 
 app.get('/cart', (req, res) => {
@@ -290,7 +316,9 @@ app.post('/cart', (req, res) => {
 app.get('/checkout', (req, res) => {
   const cart = getCart(req.sid)
   if (!cart.length || !cart.every(available)) return res.redirect('/cart')
-  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart)))
+  const previous = req.user && latestOrder(req.user.id)
+  const form = { name: previous?.name || req.user?.name, phone: previous?.phone, address: previous?.address }
+  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart), form, '', req.user))
 })
 app.post('/checkout', (req, res) => {
   const form = fields(req.body || {}, 'name phone address note policy', 1000)
@@ -304,7 +332,8 @@ app.post('/checkout', (req, res) => {
     const code = 'PB-' + randomBytes(6).toString('hex').toUpperCase()
     const { name, phone, address, note } = form
     const items = cart.map(({ slug, name, price, quantity }) => ({ slug, name, price, quantity }))
-    db.prepare('INSERT INTO orders(code,sid,document) VALUES (?,?,?)').run(code, req.sid, JSON.stringify({ name, phone, address, note, ...summary, items }))
+    db.prepare('INSERT INTO orders(code,sid,document,user_id) VALUES (?,?,?,?)')
+      .run(code, req.sid, JSON.stringify({ name, phone, address, note, ...summary, items }), req.user?.id ?? null)
     const reserve = db.prepare('UPDATE catalog SET stock=stock-? WHERE slug=? AND stock>=?')
     for (const item of cart) {
       if (!reserve.run(item.quantity, item.slug, item.quantity).changes) throw new Error('Stock changed during checkout')
@@ -314,13 +343,15 @@ app.post('/checkout', (req, res) => {
   })
   if (result.code) return res.redirect(303, '/order/' + result.code)
   if (!result.cart) return res.redirect(303, '/cart')
-  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.'), 400)
+  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.', req.user), 400)
 })
 const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
 app.get('/order/:code', (req, res) => {
-  const row = db.prepare('SELECT * FROM orders WHERE code=? AND sid=?').get(req.params.code, req.sid)
-  return row ? page(req, res, 'Đã ghi nhận đơn', ui.order(readOrder(row))) : missing(req, res)
+  const row = db.prepare('SELECT * FROM orders WHERE code=? AND (user_id=? OR (user_id IS NULL AND sid=?))')
+    .get(req.params.code, req.user?.id ?? null, req.sid)
+  return row ? page(req, res, 'Đã ghi nhận đơn', ui.order(readOrder(row), req.user)) : missing(req, res)
 })
+accounts.mount(app, { page, ui, readOrder })
 
 const digest = value => createHmac('sha256', secret).update(value).digest('hex')
 const equal = (a, b) => timingSafeEqual(Buffer.from(digest(a), 'hex'), Buffer.from(digest(b), 'hex'))

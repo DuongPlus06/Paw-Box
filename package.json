@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "^5.1.0", "qrcode": "^1.5.4" }
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "google-auth-library": "^11.3.4",
+    "qrcode": "^1.5.4"
+  }
 }

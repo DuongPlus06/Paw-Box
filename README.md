@@ -24,10 +24,23 @@ Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start
 
 - Đặt hàng chỉ ghi nhận đơn và cập nhật tồn kho demo. Dùng thông tin nhận hàng mẫu khi thử. Phí giao hàng demo là 30.000 ₫ và miễn phí từ 350.000 ₫.
 - Quản trị viên có thể thêm, chỉnh sửa hoặc ẩn sản phẩm và bài viết, chỉnh giá và tồn kho, xem phản hồi và cập nhật trạng thái đơn. Ảnh sản phẩm đặt trong `public/images` và được tham chiếu bằng đường dẫn như `/images/starter.jpg`.
-- [Giao định kỳ](http://127.0.0.1:3000/subscription) lưu yêu cầu mỗi 2 hoặc 4 tuần cho hộp bữa ăn hoặc refill theo loài. Khách có thể hủy trên trình duyệt đã đăng ký. Quản trị viên xem yêu cầu trong mục Đăng ký định kỳ. Demo chỉ lưu yêu cầu, chưa tự tạo đơn hoặc thu tiền.
+- [Giao định kỳ](http://127.0.0.1:3000/subscription) lưu yêu cầu mỗi 2 hoặc 4 tuần cho hộp bữa ăn hoặc refill theo loài. Khách chỉnh địa chỉ, đổi chu kỳ hoặc hủy trong tài khoản. Quản trị viên xem yêu cầu trong mục Đăng ký định kỳ.
 - Khi nâng cấp từ danh mục cũ, SQLite thêm các sản phẩm mới một lần và ẩn bốn box chăm sóc cũ khỏi cửa hàng. Hướng dẫn QR cũ và lịch sử đơn vẫn truy cập được.
 - Mã QR tải được trên trang hướng dẫn của từng sản phẩm. Đặt `PUBLIC_URL` thành địa chỉ gốc mà thiết bị quét truy cập được trước khi tải mã để in hoặc chia sẻ. Khi thử qua mạng nội bộ, đặt thêm `HOST=0.0.0.0` và dùng địa chỉ IP nội bộ trong `PUBLIC_URL`. Mã tạo với cấu hình mặc định dẫn đến máy đang chạy website.
 - Ảnh, cấu hình sản phẩm, tồn kho và giá là dữ liệu minh họa. Thông tin thành phần và điều kiện giao dịch cần được xác nhận trước khi mở bán.
+
+## Tài khoản khách hàng
+
+Đăng ký và đăng nhập bằng email tại `/account/login`. Đơn tạo khi đăng nhập xuất hiện trong lịch sử mua hàng. Khi đăng nhập, hệ thống gắn các đơn và đăng ký khách đã tạo trên trình duyệt hiện tại vào tài khoản. Trang `/subscription` cho phép chọn địa chỉ và chu kỳ 2 hoặc 4 tuần, cập nhật thông tin hoặc hủy đăng ký. Hệ thống ghi nhận lịch mong muốn và chưa thực hiện giao hàng hay thu tiền.
+
+Đặt `PUBLIC_URL` là địa chỉ HTTPS của cửa hàng hoặc dùng domain Railway có sẵn. Thêm thông tin ứng dụng dưới đây để bật từng nút đăng nhập. Nhập khóa bí mật trong biến môi trường của máy chủ.
+
+| Phương thức | Biến môi trường | Callback cần đăng ký |
+|---|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://<domain>/auth/google/callback` |
+| Facebook | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `https://<domain>/auth/facebook/callback` |
+
+Khách đã có tài khoản nên đăng nhập trước rồi chọn **Liên kết** trong trang tài khoản để dùng Google hoặc Facebook với cùng lịch sử. Khi triển khai lại, gắn Volume cho SQLite để giữ lịch sử đơn hàng, địa chỉ refill và tài khoản.
 
 ## Ảnh giao diện
 
