@@ -141,8 +141,7 @@ const validImage = value => /^\/images\/[\w.-]+\.(jpg|png|webp)$/.test(value)
 const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
 
 app.get('/', (req, res) => {
-  const boxes = list().filter(p => p.kind === 'box' && groupOf(p) === 'food')
-  const featured = ['starter','daily','treats'].map(need => boxes.find(p => p.need === need)).filter(Boolean)
+  const featured = list().filter(p => (p.kind === 'box' && groupOf(p) === 'food') || (p.kind === 'refill' && p.stage))
   return page(req, res, '', ui.home(featured, articles().slice(0, 3)))
 })
 app.get('/shop', (req, res) => {

@@ -13,6 +13,16 @@ document.addEventListener('keydown', event => {
 })
 if (location.hash === '#tim-kiem') document.querySelector('input[name="q"]')?.focus({ preventScroll: true })
 
+for (const toggle of document.querySelectorAll('.feature-toggle')) {
+  toggle.hidden = false
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'))
+  })
+  toggle.addEventListener('keydown', event => {
+    if (event.key === 'Escape') toggle.setAttribute('aria-expanded', 'false')
+  })
+}
+
 const toast = document.querySelector('#toast')
 let hideToast
 function announce(message, showCart = false) {
