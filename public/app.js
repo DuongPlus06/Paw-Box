@@ -1,4 +1,48 @@
 const menu = document.querySelector('.menu-toggle')
+const carousel = document.querySelector('[data-promotions]')
+if (carousel) {
+  const slides = [...carousel.querySelectorAll('.promotion-slide')]
+  const controls = carousel.querySelector('.promotion-controls')
+  const dots = [...controls.querySelectorAll('[data-slide]')]
+  const pause = controls.querySelector('[data-pause]')
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let current = 0
+  let paused = motion.matches
+  let pointerInside = false
+  let timer
+  const schedule = () => {
+    clearTimeout(timer)
+    if (!paused && !pointerInside && !carousel.contains(document.activeElement) && !document.hidden) {
+      timer = setTimeout(() => { show(current + 1); schedule() }, 6000)
+    }
+  }
+  const show = index => {
+    current = (index + slides.length) % slides.length
+    slides.forEach((slide, i) => {
+      slide.toggleAttribute('data-active', i === current)
+      slide.inert = i !== current
+      dots[i].setAttribute('aria-pressed', String(i === current))
+    })
+  }
+  const updatePause = () => {
+    pause.textContent = paused ? '▶' : 'Ⅱ'
+    pause.setAttribute('aria-label', paused ? 'Bật tự động trượt' : 'Tạm dừng tự động trượt')
+    schedule()
+  }
+  const move = index => { show(index); schedule() }
+  dots.forEach((dot, i) => dot.addEventListener('click', () => move(i)))
+  controls.querySelector('[data-prev]').addEventListener('click', () => move(current - 1))
+  controls.querySelector('[data-next]').addEventListener('click', () => move(current + 1))
+  pause.addEventListener('click', () => { paused = !paused; updatePause() })
+  carousel.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { pointerInside = true; schedule() } })
+  carousel.addEventListener('pointerleave', () => { pointerInside = false; schedule() })
+  carousel.addEventListener('focusin', schedule)
+  carousel.addEventListener('focusout', () => setTimeout(schedule, 0))
+  document.addEventListener('visibilitychange', schedule)
+  motion.addEventListener('change', () => { paused = motion.matches; updatePause() })
+  controls.hidden = false
+  updatePause()
+}
 const nav = document.querySelector('#main-nav')
 menu?.addEventListener('click', () => {
   const open = nav.classList.toggle('open')

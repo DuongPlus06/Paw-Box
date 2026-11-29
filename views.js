@@ -40,7 +40,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Những món đồ nhỏ cho cuộc sống<br>cùng thú cưng thêm dễ dàng.</p></div><div><h2>Khám phá</h2><a href="/shop">Cửa hàng</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Giao định kỳ</a><a href="/find-your-box">Tìm box phù hợp</a><a href="/guides">Cẩm nang</a></div><div><h2>Hỗ trợ</h2><a href="/about#lien-he">Liên hệ</a><a href="/policies#van-chuyen">Giao hàng</a><a href="/policies#doi-tra">Đổi trả</a><a href="/policies#rieng-tu">Quyền riêng tư</a></div><div><h2>Paw&amp;Box</h2><a href="/about">Về chúng mình</a><a href="/admin">Quản trị cửa hàng</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Chăm bé mỗi ngày ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count, user) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=7"><script src="/app.js?v=3" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=8"><script src="/app.js?v=4" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Mở menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Điều hướng chính">${nav(path)}</nav><div class="header-actions"><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Tìm sản phẩm">${icon('search')}</a><a href="${user ? '/account' : '/account/login'}" class="icon-button account-link${user ? ' signed-in' : ''}" aria-label="${user ? 'Tài khoản của bạn' : 'Đăng nhập'}">${icon('user')}</a><a href="/cart" class="icon-button cart-link" aria-label="Giỏ hàng">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -105,8 +105,25 @@ const values = [
   ['tag', 'Vừa túi tiền', 'Giá từng món rõ ràng'],
   ['leaf', 'Minh bạch thành phần', 'Biết rõ có gì trong mỗi box']
 ]
+const promotions = [
+  ['/images/combo-dog-v2.jpg', 'Ưu đãi combo', 'Meal & Play Combo Box', 'Bữa ăn và đồ chơi trong cùng một hộp.', '/shop/meal-play-combo-cho'],
+  ['/images/starter-cat-v2.jpg', 'Khám phá bộ sưu tập', 'Đón bé về nhà', 'Tìm phiên bản Starter Food Box cho chó hoặc mèo con.', '/starter-box'],
+  ['/images/daily-dog-v2.jpg', 'Sản phẩm nổi bật', 'Daily Balance Meal Box', 'Hộp bữa ăn chia gói dành cho chó trưởng thành.', '/shop/daily-balance-meal-box-cho'],
+  ['/images/travel-water-bottle.jpg', 'Phụ kiện đi dạo', 'Mang nước theo cho bé', 'Bình nước 350 ml với máng uống gập gọn.', '/shop/binh-nuoc-di-dao']
+]
+function heroPromotions() {
+  return `<section class="hero-media hero-promotions" aria-label="Chương trình nổi bật" data-promotions>
+    ${promotions.map(([image,label,title,description,href], index) => `<a class="promotion-slide" href="${href}" ${index ? 'inert' : 'data-active'}>
+      <img src="${image}" alt="" ${index ? '' : 'fetchpriority="high"'}><div class="promotion-copy"><span>${e(label)}</span><h2>${e(title)}</h2><p>${e(description)}</p><strong>Xem chi tiết ${icon('arrow',16)}</strong></div></a>`).join('')}
+    <div class="promotion-controls" hidden aria-label="Điều khiển banner">
+      <button type="button" data-prev aria-label="Ảnh trước">‹</button>
+      ${promotions.map(([, , title], index) => `<button type="button" class="promotion-dot" data-slide="${index}" aria-label="Xem banner ${e(title)}" aria-pressed="${index === 0}"></button>`).join('')}
+      <button type="button" data-next aria-label="Ảnh tiếp theo">›</button>
+      <button type="button" data-pause aria-label="Tạm dừng tự động trượt">Ⅱ</button>
+    </div></section>`
+}
 export function home(picks, retail, articles) {
-  return `<div class="wrap"><section class="hero"><div class="hero-copy">${kicker('Bữa ngon và đồ dùng cho bé')}<h1>Chăm bé dễ hơn,<br><em>thương bé nhiều hơn.</em></h1><p>Hộp đồ ăn, đồ chơi và vật phẩm cho chó mèo. Chọn theo loài, độ tuổi và thói quen của bé.</p><div class="hero-actions">${button('/shop','Khám phá cửa hàng')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div><div class="hero-media"><img src="/images/food-hero.jpg" alt="Chó golden và mèo mướp bên hộp thức ăn và đồ chơi Paw&Box" fetchpriority="high"></div></section>
+  return `<div class="wrap"><section class="hero"><div class="hero-copy">${kicker('Bữa ngon và đồ dùng cho bé')}<h1>Chăm bé dễ hơn,<br><em>thương bé nhiều hơn.</em></h1><p>Hộp đồ ăn, đồ chơi và vật phẩm cho chó mèo. Chọn theo loài, độ tuổi và thói quen của bé.</p><div class="hero-actions">${button('/shop','Khám phá cửa hàng')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div>${heroPromotions()}</section>
   <section class="values" aria-label="Giá trị Paw&Box">${values.map(([glyph,title,sub]) => `<div class="value"><span class="value-icon">${icon(glyph, 24)}</span><div><strong>${title}</strong><span>${sub}</span></div></div>`).join('')}</section>
   ${picks.length ? `<section class="section home-food">${sectionHeader('Bộ sưu tập Paw&Box','Đồ ăn cho chó và mèo','Hộp khởi đầu, bữa ăn hằng ngày, món thưởng và gói refill.','/shop?group=food','Xem tất cả hộp đồ ăn')}
     ${Object.entries({ dog: 'Đồ ăn cho chó', cat: 'Đồ ăn cho mèo', all: 'Đồ ăn cho chó và mèo' }).map(([species, title]) => {
