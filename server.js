@@ -10,7 +10,13 @@ import { catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes
 import * as ui from './views.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const data = resolve(process.env.PAWBOX_DATA || resolve(root, 'data'))
+const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
+const data = resolve(process.env.PAWBOX_DATA || process.env.RAILWAY_VOLUME_MOUNT_PATH || resolve(root, 'data'))
+const port = Number(process.env.PORT || (railway ? '8080' : '3000'))
+const host = process.env.HOST || (railway ? '0.0.0.0' : '127.0.0.1')
+const publicDomain = process.env.RAILWAY_PUBLIC_DOMAIN
+const publicUrl = process.env.PUBLIC_URL || (railway && publicDomain ? 'https://' + publicDomain : '')
+const publicOrigin = publicUrl ? new URL(publicUrl).origin : ''
 mkdirSync(data, { recursive: true })
 const db = new DatabaseSync(resolve(data, 'pawbox.sqlite'))
 db.exec(`
@@ -74,9 +80,9 @@ if (!password) {
 }
 const secret = randomBytes(32)
 const app = express()
-const port = Number(process.env.PORT || '3000')
-const host = process.env.HOST || '127.0.0.1'
 app.disable('x-powered-by')
+if (railway) app.set('trust proxy', 1)
+app.get('/health', (_req, res) => res.set('Cache-Control', 'no-store').type('text').send('ok'))
 app.use(express.static(resolve(root, 'public'), {
   maxAge: '1h',
   setHeaders(res, filename) {
@@ -87,12 +93,12 @@ app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' })
   const origin = req.get('origin')
   if (req.method === 'POST' && (req.get('sec-fetch-site') === 'cross-site' ||
-      (origin && origin !== (process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).origin : req.protocol + '://' + req.get('host'))))) {
+      (origin && origin !== (publicOrigin || req.protocol + '://' + req.get('host'))))) {
     return res.sendStatus(403)
   }
   const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map(value => value.trim().split('=')))
   req.sid = /^[a-f0-9]{48}$/.test(cookies.paw_cart || '') ? cookies.paw_cart : randomBytes(24).toString('hex')
-  const secure = req.secure || process.env.PUBLIC_URL?.startsWith('https:')
+  const secure = req.secure || publicOrigin.startsWith('https:')
   req.secureCookie = Boolean(secure)
   if (req.sid !== cookies.paw_cart) res.cookie('paw_cart', req.sid, { httpOnly: true, sameSite: 'lax', secure, maxAge: 30 * 86400000 })
   req.adminToken = cookies.paw_admin || ''
@@ -179,7 +185,7 @@ app.get('/product-guide/:slug', (req, res) => {
 app.get('/qr/:slug', async (req, res) => {
   const p = guidedProduct(req.params.slug)
   if (!p) return missing(req, res)
-  const base = process.env.PUBLIC_URL || (host === '127.0.0.1' ? 'http://127.0.0.1:' + port : req.protocol + '://' + req.get('host'))
+  const base = publicOrigin || (host === '127.0.0.1' ? 'http://127.0.0.1:' + port : req.protocol + '://' + req.get('host'))
   const url = new URL('/product-guide/' + p.slug, base)
   return res.type('png').send(await QRCode.toBuffer(url.href, { width: 280, margin: 2 }))
 })

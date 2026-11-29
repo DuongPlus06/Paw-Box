@@ -14,6 +14,12 @@ Mở [cửa hàng](http://127.0.0.1:3000/) hoặc [trang quản trị](http://12
 
 Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start`. Máy chủ mặc định lắng nghe tại `127.0.0.1:3000`. Biến `PORT` đổi cổng, `HOST` đổi địa chỉ lắng nghe và `PAWBOX_DATA` đổi thư mục dữ liệu.
 
+## Triển khai trên Railway
+
+- Kết nối nhánh `main` và dùng lệnh chạy `npm start`. Khi chạy trên Railway, ứng dụng mặc định lắng nghe tại `0.0.0.0` và dùng cổng từ `PORT`. Nếu domain có Target Port cố định, đặt biến `PORT` trùng cổng đó, ví dụ `8080`. Có thể dùng `/health` làm Healthcheck Path.
+- Ứng dụng lấy domain HTTPS từ `RAILWAY_PUBLIC_DOMAIN` để tạo mã QR và kiểm tra nguồn của các biểu mẫu. Có thể đặt `PUBLIC_URL` nếu cần chỉ định địa chỉ khác. Đặt biến `ADMIN_PASSWORD` cho trang quản trị.
+- Gắn Railway Volume tại `/data` để giữ SQLite và dữ liệu sau khi triển khai lại. Ứng dụng dùng thư mục mount Railway tự cung cấp. Nếu đã đặt `PAWBOX_DATA`, trỏ biến này đến cùng thư mục.
+
 ## Dùng bản trải nghiệm
 
 - Đặt hàng chỉ ghi nhận đơn và cập nhật tồn kho demo. Dùng thông tin nhận hàng mẫu khi thử. Phí giao hàng demo là 30.000 ₫ và miễn phí từ 350.000 ₫.
