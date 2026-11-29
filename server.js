@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { products, guides, needs } from './catalog.js'
+import { guidePosts } from './guide-posts.js'
 import {
   catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
 } from './food-catalog.js'
@@ -64,6 +65,26 @@ transaction(() => {
     const previous = { 'nhung-ngay-dau': '/images/hero.jpg', 've-sinh-can-ho': '/images/clean.jpg', 'chon-do-choi': '/images/play.jpg' }
     for (const guide of guides) update.run(guide.image, guide.slug, previous[guide.slug])
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-posts-1')").run().changes) {
+    const insert = db.prepare('INSERT OR IGNORE INTO guides VALUES (?,?)')
+    const find = db.prepare('SELECT document FROM guides WHERE slug=?')
+    const original = new Map(guides.map(guide => [guide.slug, guide]))
+    for (const post of guidePosts) {
+      const previous = original.get(post.slug)
+      if (!previous) {
+        insert.run(post.slug, JSON.stringify({ ...post, active: true }))
+        continue
+      }
+      const row = find.get(post.slug)
+      if (!row) continue
+      const guide = JSON.parse(row.document)
+      if (guide.content === previous.content) {
+        guide.content = post.content
+        if (guide.summary === previous.summary) guide.summary = post.summary
+        saveGuide(guide)
+      }
+    }
+  }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('food-catalog-1')").run().changes) {
     const add = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
     for (const { stock, ...p } of newProducts) add.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
@@ -113,7 +134,7 @@ const fromRow = row => ({ ...JSON.parse(row.document), ...('stock' in row ? { st
 const allProducts = () => db.prepare('SELECT * FROM catalog ORDER BY rowid').all().map(fromRow)
 const allGuides = () => db.prepare('SELECT * FROM guides ORDER BY rowid').all().map(fromRow)
 const list = () => allProducts().filter(p => p.active)
-const articles = () => allGuides().filter(g => g.active)
+const articles = () => allGuides().filter(g => g.active).reverse()
 const storedProduct = slug => {
   const row = db.prepare('SELECT * FROM catalog WHERE slug=?').get(slug)
   return row && fromRow(row)
@@ -179,8 +200,12 @@ app.get('/find-your-box', (req, res) => {
 })
 app.get('/guides', (req, res) => page(req, res, 'Cẩm nang', ui.guidesPage(articles())))
 app.get('/guides/:slug', (req, res) => {
-  const guide = articles().find(g => g.slug === req.params.slug)
-  return guide ? page(req, res, guide.title, ui.article(guide)) : missing(req, res)
+  const published = articles()
+  const guide = published.find(g => g.slug === req.params.slug)
+  if (!guide) return missing(req, res)
+  const others = published.filter(g => g.slug !== guide.slug)
+  const related = [...others.filter(g => g.tag === guide.tag), ...others.filter(g => g.tag !== guide.tag)].slice(0, 3)
+  return page(req, res, guide.title, ui.article(guide, related))
 })
 app.get('/product-guide/:slug', (req, res) => {
   const p = guidedProduct(req.params.slug)

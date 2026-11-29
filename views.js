@@ -39,7 +39,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Những món đồ nhỏ cho cuộc sống<br>cùng thú cưng thêm dễ dàng.</p></div><div><h2>Khám phá</h2><a href="/shop">Cửa hàng</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Giao định kỳ</a><a href="/find-your-box">Tìm box phù hợp</a><a href="/guides">Cẩm nang</a></div><div><h2>Hỗ trợ</h2><a href="/about#lien-he">Liên hệ</a><a href="/policies#van-chuyen">Giao hàng</a><a href="/policies#doi-tra">Đổi trả</a><a href="/policies#rieng-tu">Quyền riêng tư</a></div><div><h2>Paw&amp;Box</h2><a href="/about">Về chúng mình</a><a href="/admin">Quản trị cửa hàng</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Chăm bé mỗi ngày ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=5"><script src="/app.js?v=3" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=6"><script src="/app.js?v=3" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Mở menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Điều hướng chính">${nav(path)}</nav><div class="header-actions"><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Tìm sản phẩm">${icon('search')}</a><a href="/cart" class="icon-button cart-link" aria-label="Giỏ hàng">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -94,7 +94,9 @@ function card(p) {
     <div class="card-bottom"><strong>${money(p.price)}</strong>${add(p, true)}</div></div></article>`
 }
 const grid = ps => `<div class="product-grid">${ps.map(card).join('')}</div>`
-const articleCard = g => `<article class="card guide-card"><a class="card-media" href="/guides/${e(g.slug)}" aria-label="Đọc ${e(g.title)}">${photo(g)}</a><div class="card-body"><span class="card-meta">${e(g.tag)}</span><h3><a href="/guides/${e(g.slug)}">${e(g.title)}</a></h3><p>${e(g.summary)}</p></div></article>`
+const readTime = content => Math.max(1, Math.ceil((content.match(/[\p{L}\p{N}]+/gu)?.length || 0) / 220)) + ' phút đọc'
+const guideMeta = g => `<p class="guide-meta"><span>${e(g.tag)}</span><span>${readTime(g.content)}</span></p>`
+const articleCard = g => `<article class="card guide-card"><a class="card-media" href="/guides/${e(g.slug)}" aria-label="Đọc ${e(g.title)}">${photo(g)}</a><div class="card-body">${guideMeta(g)}<h3><a href="/guides/${e(g.slug)}">${e(g.title)}</a></h3><p>${e(g.summary)}</p></div></article>`
 const sectionHeader = (label,title,desc, href, link) => `<div class="section-head"><div>${kicker(label)}<h2>${title}</h2><p>${desc}</p></div>${button(href,link,'outline')}</div>`
 const values = [
   ['shield', 'Chọn theo từng bé', 'Theo loài và nhu cầu'],
@@ -193,8 +195,46 @@ export function find(profile, valid, p) {
     : 'Bạn có thể xem vật phẩm theo loài và kiểm tra thông tin từng món.'
   return `<div class="wrap inner">${heading('Find Your Box','Tìm box phù hợp với bé','Trả lời 5 câu hỏi để nhận gợi ý theo loài, độ tuổi, kích thước và nhu cầu.')}<div class="find-grid"><form action="/find-your-box#goi-y" class="panel form-stack">${Object.entries(profileOptions).map(([key,opt]) => select(key,profileLabels[key],opt,profile[key],'Chọn câu trả lời',true)).join('')}<button class="button primary">Xem gợi ý ${icon('spark',19)}</button><a href="/shop">Tự xem cửa hàng ${icon('arrow',16)}</a></form><div id="goi-y" class="result">${valid ? (p ? `<div class="result-card"><h2>Gợi ý cho bé</h2><p>${e(explanation)}</p>${card(p)}</div>` : empty('Chưa có box phù hợp',noMatch,alternatives,'Xem vật phẩm phù hợp')) : `<div class="panel find-prompt"><span class="value-icon">${icon('spark',25)}</span><h2>Gợi ý của bé sẽ hiện ở đây</h2><p>Kết quả dùng để tham khảo khi chọn sản phẩm. Hãy đọc nhãn để kiểm tra thành phần, độ tuổi và khẩu phần.</p></div>`}</div></div></div>`
 }
-export const guidesPage = gs => `<div class="wrap inner">${heading('Cẩm nang Paw&Box','Chăm bé mỗi ngày','Từ chuẩn bị đón bé đến vệ sinh và chọn đồ chơi phù hợp.')}${gs.length ? `<div class="product-grid">${gs.map(articleCard).join('')}</div>` : empty('Chưa có bài viết','Bạn có thể xem hướng dẫn trên từng trang sản phẩm.','/shop','Vào cửa hàng')}</div>`
-export const article = g => `<div class="wrap inner">${crumb('Cẩm nang','/guides')}<article class="reading">${heading(g.tag,g.title,g.summary)}${photo(g,'article-photo',true)}${g.content.split('\n').filter(Boolean).map(text => `<p>${e(text)}</p>`).join('')}</article></div>`
+export function guidesPage(gs) {
+  const [lead, ...posts] = gs
+  return `<div class="wrap inner guide-index">${heading('Paw&Box','Cẩm nang chăm sóc thú cưng','Gợi ý cho từng việc trong ngày, từ chọn thức ăn đến chuẩn bị đồ đi dạo.')}
+    ${lead ? `<article class="panel guide-lead"><a class="guide-lead-media" href="/guides/${e(lead.slug)}" aria-label="Đọc ${e(lead.title)}">${photo(lead,'',true)}</a>
+    <div class="guide-lead-copy">${guideMeta(lead)}<h2><a href="/guides/${e(lead.slug)}">${e(lead.title)}</a></h2><p>${e(lead.summary)}</p>${button('/guides/' + lead.slug,'Đọc bài viết')}</div></article>
+    ${posts.length ? `<section class="guide-more"><h2>Khám phá các bài viết</h2><div class="product-grid">${posts.map(articleCard).join('')}</div></section>` : ''}` : empty('Chưa có bài viết','Bạn có thể xem hướng dẫn trên từng trang sản phẩm.','/shop','Vào cửa hàng')}
+  </div>`
+}
+function guideBlocks(content) {
+  const blocks = []
+  for (const line of content.split(/\r?\n/).map(line => line.trim()).filter(Boolean)) {
+    if (line.startsWith('## ')) {
+      blocks.push({ type: 'heading', id: 'phan-' + (blocks.length + 1), text: line.slice(3) })
+    } else if (line.startsWith('- ')) {
+      const last = blocks.at(-1)
+      if (last?.type === 'list') last.items.push(line.slice(2))
+      else blocks.push({ type: 'list', items: [line.slice(2)] })
+    } else {
+      blocks.push({ type: 'paragraph', text: line })
+    }
+  }
+  return blocks
+}
+export function article(g, related) {
+  const blocks = guideBlocks(g.content)
+  const sections = blocks.filter(block => block.type === 'heading')
+  return `<div class="wrap inner">${crumb('Cẩm nang','/guides')}
+    <article class="blog-post"><header class="reading blog-head">${guideMeta(g)}<h1>${e(g.title)}</h1><p>${e(g.summary)}</p></header>
+    ${photo(g,'article-photo',true)}
+    <div class="reading blog-body">
+    ${sections.length > 1 ? `<nav class="blog-toc" aria-label="Mục lục"><strong>Trong bài viết này</strong><ol>${sections.map(section => `<li><a href="#${section.id}">${e(section.text)}</a></li>`).join('')}</ol></nav>` : ''}
+    ${blocks.map(block => {
+      if (block.type === 'heading') return `<h2 id="${block.id}">${e(block.text)}</h2>`
+      if (block.type === 'list') return `<ul>${block.items.map(item => `<li>${e(item)}</li>`).join('')}</ul>`
+      return `<p>${e(block.text)}</p>`
+    }).join('')}
+    </div></article>
+    ${related.length ? `<section class="guide-more"><h2>Đọc tiếp</h2><div class="product-grid">${related.map(articleCard).join('')}</div></section>` : ''}
+  </div>`
+}
 export function about(sent, error = '', data = {}) {
   return `<div class="wrap inner">${heading('Về chúng mình','Một góc nhỏ cho người thương bé','Paw&Box giúp bạn chọn hộp đồ ăn, đồ chơi và vật phẩm cho chó mèo.')}<div class="detail-info"><div class="panel"><h2>Câu chuyện Paw&amp;Box</h2><p>Khi mới đón bé, bạn phải cân nhắc nhiều món cùng lúc. Paw&amp;Box gom các món theo nhu cầu và ghi rõ từng món, số lượng, chất liệu và cách dùng.</p><p>Bạn có thể chọn một box, mua lẻ món mình cần, mua refill tương thích hoặc thử đăng ký giao định kỳ.</p>${button('/starter-box','Khám phá Starter Food Box','outline')}</div><form id="lien-he" method="post" action="/contact#lien-he" class="panel form-stack"><h2>Liên hệ</h2><p>Gửi câu hỏi, góp ý hoặc mã đơn qua biểu mẫu này.</p>${notice(sent ? 'Paw&Box đã ghi nhận phản hồi của bạn.' : error, sent ? 'success' : 'error')}${input('name','Tên của bạn',data.name,'required maxlength="120" autocomplete="name"')}${input('email','Email',data.email,'type="email" required maxlength="200" autocomplete="email"')}${textarea('message','Nội dung',data.message,'required maxlength="3000" rows="4"')}<button class="button primary">Gửi phản hồi ${icon('arrow',18)}</button></form></div></div>`
 }
@@ -219,7 +259,7 @@ export function login(error) {
 }
 const activeField = active => `<label class="checkbox"><input type="checkbox" name="active" value="yes" ${active ? 'checked' : ''}> Hiển thị trên cửa hàng</label>`
 const productForm = (p = {}) => `<form class="form-stack" method="post" action="/admin/products"><div class="admin-fields">${input('slug','Mã sản phẩm',p.slug,'required pattern="[a-z0-9]+(-[a-z0-9]+)*" ' + (p.slug ? 'readonly' : ''))}${input('name','Tên sản phẩm',p.name,'required maxlength="150"')}${select('species','Thú cưng',speciesNames,p.species)}${select('group','Nhóm sản phẩm',catalogGroups,groupOf(p))}${select('kind','Loại sản phẩm',kinds,p.kind)}${select('need','Nhu cầu',needs,p.need)}${select('stage','Giai đoạn dùng thức ăn',foodStages,p.stage || '')}${input('price','Giá (₫)',p.price,'required type="number" min="0" max="100000000"')}${input('stock','Tồn kho',p.stock,'required type="number" min="0" max="100000"')}${input('image','Đường dẫn ảnh',p.image,'required placeholder="/images/food-starter.jpg"')}${input('badge','Nhãn sản phẩm',p.badge,'maxlength="100"')}${input('related','Mã sản phẩm liên quan (phân tách bằng dấu phẩy)',p.related?.join(', '))}</div>${textarea('description','Mô tả',p.description,'required rows="2"')}${textarea('items','Mỗi dòng một món theo mẫu Tên | Số lượng | Thành phần hoặc vật liệu | Cách dùng',p.items?.map(item => item.join(' | ')).join('\n'),'required rows="4"')}${textarea('usage','Đối tượng và cách dùng',p.usage,'required rows="2"')}${textarea('caution','Lưu ý',p.caution,'required rows="2"')}${activeField(p.active ?? true)}<label class="checkbox"><input type="checkbox" name="recurring" value="yes" ${p.recurring ? 'checked' : ''}> Có tùy chọn giao định kỳ demo</label><button class="button primary">Lưu sản phẩm</button></form>`
-const guideForm = (g = {}) => `<form class="form-stack" method="post" action="/admin/guides"><div class="admin-fields">${input('slug','Mã bài viết',g.slug,'required pattern="[a-z0-9]+(-[a-z0-9]+)*" ' + (g.slug ? 'readonly' : ''))}${input('title','Tiêu đề',g.title,'required')}${input('tag','Chủ đề',g.tag,'required')}${input('image','Đường dẫn ảnh',g.image,'required placeholder="/images/hero.jpg"')}</div>${textarea('summary','Tóm tắt',g.summary,'required rows="2"')}${textarea('content','Nội dung',g.content,'required rows="6"')}${activeField(g.active ?? true)}<button class="button primary">Lưu bài viết</button></form>`
+const guideForm = (g = {}) => `<form class="form-stack" method="post" action="/admin/guides"><div class="admin-fields">${input('slug','Mã bài viết',g.slug,'required pattern="[a-z0-9]+(-[a-z0-9]+)*" ' + (g.slug ? 'readonly' : ''))}${input('title','Tiêu đề',g.title,'required')}${input('tag','Chủ đề',g.tag,'required')}${input('image','Đường dẫn ảnh',g.image,'required placeholder="/images/hero.jpg"')}</div>${textarea('summary','Tóm tắt',g.summary,'required rows="2"')}${textarea('content','Nội dung bài viết. Bắt đầu đề mục bằng ## và gạch đầu dòng bằng dấu -.',g.content,'required rows="14"')}${activeField(g.active ?? true)}<button class="button primary">Lưu bài viết</button></form>`
 const fold = (title, body) => `<details class="panel admin-fold"><summary>${title}</summary>${body}</details>`
 const subscriptionLabel = row => row.status === 'cancelled' ? 'Đã hủy' : 'Đã ghi nhận'
 const subscriptionProduct = row => row.product_name + ' · ' + speciesNames[row.species]
