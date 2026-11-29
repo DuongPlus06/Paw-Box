@@ -13,6 +13,7 @@ const groupDetails = {
 const art = {
   paw: '<ellipse cx="5.5" cy="9" rx="1.8" ry="2.4" transform="rotate(-26 5.5 9)"/><ellipse cx="10" cy="5.6" rx="1.8" ry="2.5" transform="rotate(-10 10 5.6)"/><ellipse cx="15" cy="5.9" rx="1.8" ry="2.5" transform="rotate(12 15 5.9)"/><ellipse cx="19.5" cy="9.6" rx="1.8" ry="2.4" transform="rotate(24 19.5 9.6)"/><path d="M6.4 17.2c0-2.3 1.7-2.6 2.9-4.5.8-1.3 1.8-1.9 3.1-1.9s2.3.6 3.1 1.9c1.2 1.9 2.9 2.2 2.9 4.5a3 3 0 0 1-3.4 3c-.8-.1-1.7-.6-2.6-.6s-1.8.5-2.6.6a3 3 0 0 1-3.4-3Z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  zoom: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5M8 10.5h5m-2.5-2.5v5"/>',
   bag: '<path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   spark: '<path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/>',
@@ -38,7 +39,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Những món đồ nhỏ cho cuộc sống<br>cùng thú cưng thêm dễ dàng.</p></div><div><h2>Khám phá</h2><a href="/shop">Cửa hàng</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Giao định kỳ</a><a href="/find-your-box">Tìm box phù hợp</a><a href="/guides">Cẩm nang</a></div><div><h2>Hỗ trợ</h2><a href="/about#lien-he">Liên hệ</a><a href="/policies#van-chuyen">Giao hàng</a><a href="/policies#doi-tra">Đổi trả</a><a href="/policies#rieng-tu">Quyền riêng tư</a></div><div><h2>Paw&amp;Box</h2><a href="/about">Về chúng mình</a><a href="/admin">Quản trị cửa hàng</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Chăm bé mỗi ngày ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=4"><script src="/app.js?v=2" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=5"><script src="/app.js?v=3" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Mở menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Điều hướng chính">${nav(path)}</nav><div class="header-actions"><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Tìm sản phẩm">${icon('search')}</a><a href="/cart" class="icon-button cart-link" aria-label="Giỏ hàng">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -46,6 +47,8 @@ const kicker = label => `<span class="kicker">${icon('paw', 16)}${e(label)}</spa
 const heading = (section, title, sub = '') => `<div class="page-heading">${section ? kicker(section) : ''}<h1>${e(title)}</h1>${sub ? `<p>${e(sub)}</p>` : ''}</div>`
 const crumb = (label, href = '/shop') => `<p class="crumb"><a href="/">Trang chủ</a>${icon('chevron', 13)}<a href="${href}">${label}</a></p>`
 const photo = (p, cls = '', eager = false) => `<img class="${cls}" src="${e(p.image)}" alt="${e(p.species ? p.name + ' · ' + speciesNames[p.species] : p.name || p.title)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`
+const productPhoto = p => `<figure><a class="photo-link" href="${e(p.image)}" data-photo-zoom aria-haspopup="dialog" aria-label="Phóng to ảnh ${e(p.name)}">${photo(p,'detail-photo',true)}<span>${icon('zoom',18)} Phóng to</span></a><figcaption>Ảnh minh họa sản phẩm</figcaption>
+  <dialog class="photo-dialog" aria-label="Ảnh sản phẩm ${e(p.name)}"><div class="photo-dialog-body"><header><strong>${e(p.name)} · ${e(speciesNames[p.species])}</strong><form method="dialog"><button class="icon-button" aria-label="Đóng ảnh">×</button></form></header>${photo(p)}</div></dialog></figure>`
 const add = (p, compact = false) => p.stock > 0 ? `<form action="/cart" method="post" data-add class="add-form"><input type="hidden" name="action" value="add"><input type="hidden" name="slug" value="${e(p.slug)}"><input type="hidden" name="quantity" value="1"><button class="${compact ? 'quick-add' : 'button primary'}" aria-label="Thêm ${e(p.name)} vào giỏ">${compact ? icon('plus', 21) : icon('bag', 20) + 'Thêm vào giỏ hàng'}</button></form>` : `<span class="sold-out">Hết hàng</span>`
 const foodHighlights = {
   starter: ['Dành cho bé đã cai sữa', 'Kèm thẻ hướng dẫn đọc nhãn'],
@@ -62,14 +65,22 @@ const productHighlights = {
   'bat-an-cham': ['Gốm tráng men', 'Rãnh chia thức ăn thành cụm nhỏ'],
   'khan-lau': ['Sợi microfiber', 'Vừa tay để lau chân và thấm ẩm'],
   'day-cotton': ['Cotton bện thắt nút', 'Dùng cho trò kéo nhẹ'],
-  'refill-xit-be-mat': ['Dung dịch làm sạch bề mặt', 'Nạp vào chai xịt cùng dòng']
+  'refill-xit-be-mat': ['Dung dịch làm sạch bề mặt', 'Nạp vào chai xịt cùng dòng'],
+  'hat-le-cho': ['Hạt cho chó trưởng thành', 'Túi lớn có khóa kéo'],
+  'hat-le-meo': ['Hạt cho mèo trưởng thành', 'Túi lớn có khóa kéo'],
+  'snack-le-cho': ['Bánh thưởng mua lẻ', 'Gói nhỏ tiện mang khi đi dạo'],
+  'snack-le-meo': ['Snack thưởng mua lẻ', 'Gói nhỏ để thử trước khi mua hộp'],
+  'luoc-chai-long-tu-don': ['Đầu chải bằng thép không gỉ', 'Nút đẩy giúp gỡ lông mắc'],
+  'kem-cat-mong': ['Lưỡi thép không gỉ', 'Quai cầm bọc mềm'],
+  'tui-ve-sinh-cuon': ['Đường xé từng túi', 'Dùng riêng hoặc lắp vào hộp đựng'],
+  'binh-nuoc-di-dao': ['Máng uống gập gọn', 'Kèm dây đeo khi đi dạo']
 }
 function card(p) {
   const summary = p.items[0]?.[1]
   const animal = speciesNames[p.species]
   const stage = p.stage === 'young' ? animal + ' con' : p.stage === 'adult' ? animal + ' trưởng thành' : ''
-  const highlights = (p.stage && foodHighlights[p.kind === 'refill' ? 'refill' : p.need]) ||
-    (Object.hasOwn(productHighlights, p.slug) && productHighlights[p.slug]) || p.items.slice(0, 2).map(([name]) => name)
+  const highlights = (Object.hasOwn(productHighlights, p.slug) && productHighlights[p.slug]) ||
+    (p.stage && p.kind !== 'item' && foodHighlights[p.kind === 'refill' ? 'refill' : p.need]) || p.items.slice(0, 2).map(([name]) => name)
   const featureId = 'diem-noi-bat-' + p.slug
   const label = p.name + ' · ' + animal
   return `<article class="card product-card"><div class="card-media">
@@ -91,7 +102,7 @@ const values = [
   ['tag', 'Vừa túi tiền', 'Giá từng món rõ ràng'],
   ['leaf', 'Minh bạch thành phần', 'Biết rõ có gì trong mỗi box']
 ]
-export function home(picks, articles) {
+export function home(picks, retail, articles) {
   return `<div class="wrap"><section class="hero"><div class="hero-copy">${kicker('Bữa ngon và đồ dùng cho bé')}<h1>Chăm bé dễ hơn,<br><em>thương bé nhiều hơn.</em></h1><p>Hộp đồ ăn, đồ chơi và vật phẩm cho chó mèo. Chọn theo loài, độ tuổi và thói quen của bé.</p><div class="hero-actions">${button('/shop','Khám phá cửa hàng')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div><div class="hero-media"><img src="/images/food-hero.jpg" alt="Chó golden và mèo mướp bên hộp thức ăn và đồ chơi Paw&Box" fetchpriority="high"></div></section>
   <section class="values" aria-label="Giá trị Paw&Box">${values.map(([glyph,title,sub]) => `<div class="value"><span class="value-icon">${icon(glyph, 24)}</span><div><strong>${title}</strong><span>${sub}</span></div></div>`).join('')}</section>
   ${picks.length ? `<section class="section home-food">${sectionHeader('Bộ sưu tập Paw&Box','Đồ ăn cho chó và mèo','Hộp khởi đầu, bữa ăn hằng ngày, món thưởng và gói refill.','/shop?group=food','Xem tất cả hộp đồ ăn')}
@@ -100,6 +111,7 @@ export function home(picks, articles) {
       return products.length ? `<section class="home-food-group ${species}" aria-label="${title}"><h3>${title}</h3>${grid(products)}</section>` : ''
     }).join('')}
   </section>` : ''}
+  ${retail.length ? `<section class="section retail-food">${sectionHeader('Mua lẻ','Chọn từng gói thức ăn','Hạt túi 400 g và đồ thưởng 25 g cho chó hoặc mèo.','/shop?group=food&kind=item','Xem đồ ăn bán lẻ')}${grid(retail)}</section>` : ''}
   <section class="section"><h2>Khám phá theo nhóm</h2><div class="category-grid">${Object.entries(catalogGroups).map(([key, label]) => {
     const [glyph, description] = groupDetails[key]
     return `<a class="category-card" href="/shop?group=${key}"><span class="value-icon">${icon(glyph,22)}</span><div><h3>${e(label)}</h3><p>${e(description)}</p></div>${icon('arrow',18)}</a>`
@@ -132,7 +144,7 @@ export function shop(ps, f) {
   }).join('') : empty('Chưa tìm thấy sản phẩm','Bạn có thể đổi bộ lọc hoặc thử tên khác.','/shop','Xem toàn bộ cửa hàng','search')}</div>`
 }
 const itemList = p => `<div class="items-list">${p.items.map(([name,qty,material,usage]) => {
-  const label = detailsFor(p.slug)?.ingredients && /ví dụ minh họa/i.test(material) ? '' : material
+  const label = detailsFor(p.slug)?.ingredients && /ví dụ minh họa|^xem nhãn sản phẩm\.$/i.test(material) ? '' : material
   return `<div><h3>${e(name)}</h3><span>${e(qty)}${label ? ' · ' + e(label) : ''}</span><p>${e(usage)}</p></div>`
 }).join('')}</div>`
 function productDetails(p) {
@@ -154,14 +166,14 @@ function comboSaving(p, related) {
   return separatePrice > p.price ? `<p class="combo-saving">Tiết kiệm ${money(separatePrice - p.price)} so với mua lẻ cùng các món (${money(separatePrice)}).</p>` : ''
 }
 export function product(p, related) {
-  return `<div class="wrap inner">${crumb(catalogGroups[groupOf(p)],'/shop?group=' + groupOf(p))}<section class="detail"><figure>${photo(p,'detail-photo',true)}<figcaption>Ảnh minh họa sản phẩm</figcaption></figure><div class="detail-copy">${kicker(speciesNames[p.species] + ' · ' + needs[p.need])}<h1>${e(p.name)}</h1><p>${e(p.description)}</p><strong class="detail-price">${money(p.price)}</strong>${comboSaving(p,related)}<p class="stock">${p.stock ? 'Còn ' + p.stock + ' sản phẩm' : 'Tạm hết hàng'}</p><div class="detail-actions">${add(p)}${button('/product-guide/' + p.slug,'Hướng dẫn','outline','qr')}</div>${recurringLink(p)}</div></section>
+  return `<div class="wrap inner">${crumb(catalogGroups[groupOf(p)],'/shop?group=' + groupOf(p))}<section class="detail">${productPhoto(p)}<div class="detail-copy">${kicker(speciesNames[p.species] + ' · ' + needs[p.need])}<h1>${e(p.name)}</h1><p>${e(p.description)}</p><strong class="detail-price">${money(p.price)}</strong>${comboSaving(p,related)}<p class="stock">${p.stock ? 'Còn ' + p.stock + ' sản phẩm' : 'Tạm hết hàng'}</p><div class="detail-actions">${add(p)}${button('/product-guide/' + p.slug,'Hướng dẫn','outline','qr')}</div>${recurringLink(p)}</div></section>
   <section class="detail-info"><div class="panel"><h2>${p.kind === 'box' ? 'Trong box có gì?' : 'Thông tin sản phẩm'}</h2>${itemList(p)}</div><div class="panel"><h2>Đối tượng và cách dùng</h2><p>${e(p.usage)}</p><h3>Lưu ý</h3><p>${e(p.caution)}</p><a class="text-link" href="/product-guide/${e(p.slug)}">Đọc hướng dẫn và xem QR ${icon('arrow',17)}</a></div></section>${productDetails(p)}${relatedGrid(related)}</div>`
 }
 export function productGuide(p, related) {
   return `<div class="wrap inner">${crumb('Cẩm nang','/guides')}${heading('Hướng dẫn sử dụng',p.name,p.description)}<section class="detail-info"><div class="panel"><h2>Thành phần và cách dùng</h2>${itemList(p)}<h3>Lưu ý</h3><p>${e(p.usage)} ${e(p.caution)}</p>${p.active ? button('/shop/' + p.slug,'Xem sản phẩm','outline') : button('/shop','Xem danh mục hiện tại','outline')}</div><aside class="panel qr-panel"><h2>Mã QR hướng dẫn</h2><img src="/qr/${e(p.slug)}" alt="Mã QR mở hướng dẫn ${e(p.name)}" width="180" height="180"><a href="/qr/${e(p.slug)}" download="pawbox-${e(p.slug)}.png">Tải mã QR (PNG)</a></aside></section>${productDetails(p)}${relatedGrid(related,'Mua lại các món tương thích')}<p>${button('/find-your-box','Tìm box cho bé','outline')}</p></div>`
 }
 export function campaign(ps) {
-  return `<div class="wrap inner"><section class="hero campaign"><div class="hero-copy">${kicker('Dành cho người mới nuôi')}<h1>Bữa đầu cùng <em>Starter Food Box.</em></h1><p>Hộp khởi đầu dành cho chó hoặc mèo con đã cai sữa, kèm hướng dẫn chọn thức ăn theo độ tuổi.</p><div class="hero-actions">${button('#phien-ban','Chọn phiên bản')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div><div class="hero-media"><img src="/images/food-starter.jpg" alt="Ảnh minh họa Starter Food Box" fetchpriority="high"></div></section>
+  return `<div class="wrap inner"><section class="hero campaign"><div class="hero-copy">${kicker('Dành cho người mới nuôi')}<h1>Bữa đầu cùng <em>Starter Food Box.</em></h1><p>Hộp khởi đầu dành cho chó hoặc mèo con đã cai sữa, kèm hướng dẫn chọn thức ăn theo độ tuổi.</p><div class="hero-actions">${button('#phien-ban','Chọn phiên bản')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div><div class="hero-media"><img src="${e(ps[0]?.image || '/images/starter-dog-v2.jpg')}" alt="Ảnh minh họa Starter Food Box" fetchpriority="high"></div></section>
   <section id="phien-ban" class="section"><h2>Phiên bản dành cho bé</h2><p>Xem thành phần, số lượng và giá theo loài trước khi chọn.</p>${ps.length ? grid(ps) : empty('Starter Food Box tạm hết','Bạn có thể xem các bộ khác trong cửa hàng.','/shop?group=food','Xem hộp đồ ăn')}</section></div>`
 }
 export const profileOptions = {

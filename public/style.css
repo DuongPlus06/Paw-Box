@@ -95,9 +95,9 @@ p { color: var(--muted); }
   text-decoration: none;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
-.category-card[href$="group=food"] { --category-image: url('/images/food-daily.jpg'); --category-color: #e5ecdc; }
+.category-card[href$="group=food"] { --category-image: url('/images/daily-dog-v2.jpg'); --category-color: #e5ecdc; }
 .category-card[href$="group=supplies"] { --category-image: url('/images/cat-play.jpg'); --category-color: #edeae0; }
-.category-card[href$="group=flexible"] { --category-image: url('/images/meal-play.jpg'); --category-color: #f1e5d6; }
+.category-card[href$="group=flexible"] { --category-image: url('/images/combo-dog-v2.jpg'); --category-color: #f1e5d6; }
 .category-card::before {
   content: '';
   grid-column: 1 / -1;
@@ -136,7 +136,7 @@ p { color: var(--muted); }
 }
 .home-food-group > h3::before { content: ''; width: 4px; height: 18px; border-radius: 8px; background: #668454; }
 .home-food-group.cat > h3::before { background: #a86240; }
-.home-food-group .product-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.home-food-group .product-grid, .retail-food .product-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--paper); border: 1px solid #e3e4d8; border-radius: 15px; transition: box-shadow .2s ease, transform .2s ease; }
 .card:hover { box-shadow: 0 8px 24px #2b452117; transform: translateY(-2px); }
 .card-media { display: block; aspect-ratio: 1.56; position: relative; overflow: hidden; background: var(--sage); }
@@ -231,6 +231,21 @@ p { color: var(--muted); }
 .crumb a:hover { text-decoration: underline; }
 .detail { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(18px, 4vw, 60px); align-items: start; }
 .detail-photo { border-radius: 18px; aspect-ratio: 1.25; object-fit: cover; }
+.photo-link { display: block; position: relative; border-radius: 18px; color: var(--green); }
+.photo-link > span {
+  position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); font-size: 12px; font-weight: 700;
+}
+.photo-link:hover > span { color: white; background: var(--green); border-color: var(--green); }
+.photo-dialog {
+  width: min(900px,calc(100% - 24px)); max-width: none; padding: 0;
+  overflow: auto; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
+}
+.photo-dialog::backdrop { background: #13231bdb; }
+.photo-dialog-body > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px 6px 16px; }
+.photo-dialog-body .icon-button { font-size: 26px; }
+.photo-dialog-body > img { max-height: calc(100dvh - 105px); object-fit: contain; background: #eeeae0; }
 figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .detail-copy { padding-block: 13px; }
 .detail-copy h1 { margin: 6px 0 9px; }
@@ -334,7 +349,7 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .hero { min-height: 510px; }
 }
 @media (max-width: 1100px) {
-  .home-food-group .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .home-food-group .product-grid, .retail-food .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .wrap { width: calc(100% - 68px); }
   .hero { min-height: 410px; }
   .hero-copy { padding-left: 33px; }

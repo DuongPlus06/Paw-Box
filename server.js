@@ -6,7 +6,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { products, guides, needs } from './catalog.js'
-import { catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateFoodPackaging, newProducts } from './food-catalog.js'
+import {
+  catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
+} from './food-catalog.js'
 import * as ui from './views.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
@@ -69,6 +71,7 @@ transaction(() => {
     for (const slug of legacyBoxes) archive.run(slug)
   }
   migrateFoodPackaging(db)
+  migrateCatalogExpansion(db)
 })
 
 const passFile = resolve(data, 'admin-password.txt')
@@ -141,8 +144,10 @@ const validImage = value => /^\/images\/[\w.-]+\.(jpg|png|webp)$/.test(value)
 const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
 
 app.get('/', (req, res) => {
-  const featured = list().filter(p => (p.kind === 'box' && groupOf(p) === 'food') || (p.kind === 'refill' && p.stage))
-  return page(req, res, '', ui.home(featured, articles().slice(0, 3)))
+  const catalog = list()
+  const featured = catalog.filter(p => (p.kind === 'box' && groupOf(p) === 'food') || (p.kind === 'refill' && p.stage))
+  const retail = catalog.filter(p => p.kind === 'item' && groupOf(p) === 'food')
+  return page(req, res, '', ui.home(featured, retail, articles().slice(0, 3)))
 })
 app.get('/shop', (req, res) => {
   const f = fields(req.query, 'group species kind need price q', 80)

@@ -23,6 +23,19 @@ for (const toggle of document.querySelectorAll('.feature-toggle')) {
   })
 }
 
+const zoomLink = document.querySelector('[data-photo-zoom]')
+const photoDialog = document.querySelector('.photo-dialog')
+if (zoomLink && typeof photoDialog?.showModal === 'function') {
+  zoomLink.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    photoDialog.showModal()
+  })
+  photoDialog.addEventListener('click', event => {
+    if (event.target === photoDialog) photoDialog.close()
+  })
+}
+
 const toast = document.querySelector('#toast')
 let hideToast
 function announce(message, showCart = false) {

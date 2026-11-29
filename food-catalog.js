@@ -18,7 +18,8 @@ const packaging = {
   refill: { file: 'refill', previous: '/images/food-refill.jpg' },
   combo: { file: 'combo', previous: { dog: '/images/meal-play.jpg', cat: '/images/cat-combo.jpg' } }
 }
-const packagingImage = (line, species) => '/images/' + packaging[line].file + '-' + species + '.jpg'
+const previousPackagingImage = (line, species) => '/images/' + packaging[line].file + '-' + species + '.jpg'
+const packagingImage = (line, species) => '/images/' + packaging[line].file + '-' + species + '-v2.jpg'
 const foodCaution = 'Đây là cấu hình minh họa. Đọc nhãn về độ tuổi, thành phần, khẩu phần và hạn dùng trước khi chọn sản phẩm thật.'
 const snackCaution = 'Đồ thưởng là phần bổ sung bên cạnh bữa ăn chính. Kiểm tra thành phần trên nhãn nếu bé có tiền sử nhạy cảm.'
 const foodItem = (label, amount, example) => [label, amount, example, 'Chọn và dùng theo hướng dẫn của nhà sản xuất trên bao bì.']
@@ -93,6 +94,64 @@ const makeRefill = species => {
   }
 }
 const accessory = (p) => ({ kind: 'item', group: 'supplies', stock: 22, related: [], ...p })
+function makeRetailFood(type, species) {
+  const animal = variant[species]
+  const suffix = slugSuffix[species]
+  const treat = type === 'treat'
+  const description = treat
+    ? 'Gói thưởng nhỏ 25 g cho ' + animal + ' trưởng thành, thuận tiện cất trong túi khi chơi hoặc tập cùng bé.'
+    : 'Túi hạt 400 g dành cho ' + animal + ' trưởng thành, có khóa kéo để đóng kín sau mỗi lần lấy.'
+  return {
+    slug: (treat ? 'snack-le-' : 'hat-le-') + suffix,
+    name: treat ? (species === 'dog' ? 'Bánh thưởng cho chó' : 'Snack thưởng cho mèo') : 'Hạt cho ' + animal + ' trưởng thành',
+    species, kind: 'item', group: 'food', need: treat ? 'treats' : 'daily', stage: 'adult',
+    price: treat ? 45000 : 185000, stock: 26, image: '/images/retail-' + type + '-' + species + '.jpg',
+    badge: 'Mua lẻ', description,
+    items: [foodItem(treat ? 'Gói đồ ăn thưởng' : 'Túi thức ăn hạt', treat ? '1 gói · 25 g' : '1 túi · 400 g', 'Xem nhãn sản phẩm.')],
+    usage: 'Dành cho ' + animal + ' trưởng thành. ' + (treat ? 'Dùng làm phần thưởng.' : 'Chia khẩu phần theo hướng dẫn trên nhãn.'),
+    caution: treat ? snackCaution : foodCaution,
+    related: treat ? ['healthy-treat-box-' + suffix] : ['daily-balance-meal-box-' + suffix, 'refill-bua-an-' + suffix]
+  }
+}
+
+export const expandedProducts = [
+  ...Object.keys(variant).flatMap(species => [makeRetailFood('kibble', species), makeRetailFood('treat', species)]),
+  accessory({
+    slug: 'luoc-chai-long-tu-don', name: 'Lược chải lông có nút gỡ', species: 'all', need: 'clean', price: 109000,
+    image: '/images/grooming-brush.jpg', badge: 'Chăm sóc lông',
+    description: 'Lược cán chắc tay với đầu chải rộng và nút đẩy giúp gỡ phần lông bám sau khi chải.',
+    items: [['Lược chải lông', '1 chiếc · 17 cm', 'Thân nhựa ABS, chân kim thép không gỉ', 'Chải nhẹ theo chiều lông. Nhấn nút gỡ sau khi chải.']],
+    usage: 'Xem độ dài đầu lược có phù hợp với lớp lông và kích thước của bé.',
+    caution: 'Tránh vùng da tổn thương và ngừng dùng nếu đầu kim cong.',
+    related: ['khan-lau']
+  }),
+  accessory({
+    slug: 'kem-cat-mong', name: 'Kềm cắt móng thú cưng', species: 'all', need: 'clean', price: 79000,
+    image: '/images/pet-nail-clippers.jpg', badge: 'Chăm sóc móng',
+    description: 'Kềm nhỏ với lưỡi cong và quai cầm bọc mềm, dễ cầm trong lúc chăm sóc móng.',
+    items: [['Kềm cắt móng', '1 chiếc · 12 cm', 'Lưỡi thép không gỉ, tay cầm bọc mềm', 'Dùng theo hướng dẫn kèm theo. Lau sạch và để khô trước khi cất.']],
+    usage: 'Chọn cỡ kềm phù hợp với móng. Nếu chưa quen, nhờ người có kinh nghiệm hướng dẫn.',
+    caution: 'Cất kềm ở nơi khô ráo, ngoài tầm với của trẻ và thú cưng.'
+  }),
+  accessory({
+    slug: 'tui-ve-sinh-cuon', name: 'Túi vệ sinh dạng cuộn', species: 'all', need: 'clean', price: 49000,
+    image: '/images/waste-bag-refills.jpg', badge: 'Vệ sinh hằng ngày',
+    description: 'Ba cuộn túi nhỏ gọn, có đường xé từng túi để mang đi dạo hoặc dọn khu vệ sinh.',
+    items: [['Túi vệ sinh', '3 cuộn · 15 túi/cuộn', 'Màng PE · cỡ túi 22 × 30 cm', 'Xé theo đường răng cưa, buộc kín sau khi dùng.']],
+    usage: 'Có thể dùng riêng hoặc với hộp đựng cuộn có kích cỡ phù hợp.',
+    caution: 'Bỏ vào thùng rác sau khi dùng. Cất túi ngoài tầm với của trẻ và thú cưng.'
+  }),
+  accessory({
+    slug: 'binh-nuoc-di-dao', name: 'Bình nước dã ngoại', species: 'all', need: 'feeding', price: 139000,
+    image: '/images/travel-water-bottle.jpg', badge: 'Đi dạo & du lịch',
+    description: 'Bình 350 ml có máng uống gập gọn và dây đeo, thuận tiện chuẩn bị nước khi ra ngoài.',
+    items: [['Bình nước có máng', '1 bình · 350 ml', 'Thân nhựa, máng silicone', 'Mở máng và rót nước vừa đủ. Xả nước thừa sau khi dùng.']],
+    usage: 'Dùng với nước sạch ở nhiệt độ thường. Rửa bình và máng sau mỗi chuyến đi.',
+    caution: 'Kiểm tra nắp và khớp gập trước khi bỏ bình vào túi.',
+    related: ['bat-an-cham']
+  })
+]
+
 export const newProducts = [
   ...Object.keys(food).flatMap(need => Object.keys(variant).map(species => makeFoodBox(need, species))),
   accessory({
@@ -125,14 +184,23 @@ export const newProducts = [
 ]
 
 export function migrateFoodPackaging(db) {
-  if (!db.prepare("INSERT OR IGNORE INTO metadata VALUES ('food-packaging-1')").run().changes) return 0
+  if (!db.prepare("INSERT OR IGNORE INTO metadata VALUES ('food-packaging-2')").run().changes) return 0
   const updateImage = db.prepare(`UPDATE catalog SET document=json_set(document,'$.image',?)
-    WHERE slug=? AND json_extract(document,'$.image')=?`)
+    WHERE slug=? AND json_extract(document,'$.image') IN (?,?)`)
   let changed = 0
   for (const p of newProducts.filter(p => p.stage)) {
-    const { previous } = packaging[p.kind === 'refill' ? 'refill' : p.need]
-    const previousImage = typeof previous === 'string' ? previous : previous[p.species]
-    changed += Number(updateImage.run(p.image, p.slug, previousImage).changes)
+    const line = p.kind === 'refill' ? 'refill' : p.need
+    const { previous } = packaging[line]
+    const original = typeof previous === 'string' ? previous : previous[p.species]
+    changed += Number(updateImage.run(p.image, p.slug, original, previousPackagingImage(line, p.species)).changes)
   }
   return changed
+}
+
+export function migrateCatalogExpansion(db) {
+  if (!db.prepare("INSERT OR IGNORE INTO metadata VALUES ('catalog-expansion-1')").run().changes) return 0
+  const insert = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
+  let added = 0
+  for (const { stock, ...p } of expandedProducts) added += Number(insert.run(p.slug, JSON.stringify({ ...p, active: true }), stock).changes)
+  return added
 }

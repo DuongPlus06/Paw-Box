@@ -16,6 +16,30 @@ const keepLabel = 'Giữ gói gốc, thông tin số lô và hạn dùng. Cất 
 const useTreats = 'Dùng làm phần thưởng, theo giới hạn ghi trên nhãn. Chọn kích thước miếng theo cách nhai của bé.'
 const watchRope = 'Chơi dưới sự giám sát. Bỏ đồ chơi khi nút lỏng, dây tưa hoặc có phần bị đứt.'
 const details = {
+  'hat-le-cho': food('adultDog',
+    'Túi hạt 400 g dành cho chó trưởng thành, cùng dòng với Daily Balance Meal Box bản chó. Túi có khóa kéo, thích hợp khi muốn mua riêng thức ăn với khối lượng lớn hơn một gói dùng thử.',
+    checkMainFood + ' ' + keepLabel),
+  'hat-le-meo': food('adultCat',
+    'Túi hạt 400 g cho mèo trưởng thành, cùng dòng với Daily Balance Meal Box bản mèo. Túi khóa kéo giúp dễ lấy lượng cần dùng rồi đóng kín.',
+    checkMainFood + ' ' + keepLabel),
+  'snack-le-cho': food('dogTreat',
+    'Gói bánh thưởng 25 g cho chó trưởng thành, cùng dòng với Healthy Treat Box. Quy cách nhỏ tiện mang khi đi dạo hoặc dùng trong những buổi chơi có thưởng.',
+    useTreats + ' ' + keepLabel),
+  'snack-le-meo': food('catTreat',
+    'Gói snack 25 g dành cho mèo trưởng thành. Có thể chọn mua một gói riêng để thử trước khi chọn hộp Healthy Treat Box.',
+    useTreats + ' ' + keepLabel),
+  'luoc-chai-long-tu-don': item(
+    'Lược dài khoảng 17 cm, đầu chải làm bằng thép không gỉ và thân nhựa ABS. Nút gỡ đẩy phần lông mắc giữa các chân kim ra sau khi chải.',
+    'Chải nhẹ theo chiều lông. Gỡ lông và lau khô lược trước khi cất. Tránh dùng trên vùng da tổn thương.'),
+  'kem-cat-mong': item(
+    'Kềm dài khoảng 12 cm với lưỡi cong bằng thép không gỉ và hai vòng cầm bọc mềm. Chọn sản phẩm theo cỡ móng của chó hoặc mèo.',
+    'Dùng theo hướng dẫn đi kèm. Nếu lần đầu cắt móng, nhờ người có kinh nghiệm hướng dẫn. Lau sạch và cất ở nơi khô.'),
+  'tui-ve-sinh-cuon': item(
+    'Ba cuộn với 15 túi mỗi cuộn. Mỗi túi cỡ 22 × 30 cm, có đường răng cưa để tách khỏi cuộn khi cần.',
+    'Để cuộn trong túi đi dạo hoặc hộp đựng vừa cỡ. Buộc kín và bỏ túi đã dùng vào thùng rác.'),
+  'binh-nuoc-di-dao': item(
+    'Bình dung tích 350 ml kèm máng uống silicone gập được và dây đeo. Dùng khi đi dạo hoặc khi cần chuẩn bị nước trên đường.',
+    'Dùng với nước sạch. Đổ bỏ nước thừa, rửa bình và máng rồi để khô sau khi dùng.'),
   'starter-food-box-cho': food('puppy',
     'Bốn gói 40 g và một thẻ đọc nhãn cho người mới chăm chó con đã cai sữa. Các gói nhỏ giúp mở từng gói khi cần so sánh kích thước hạt và mức độ bé chấp nhận thức ăn.',
     'Kiểm tra thức ăn có nhãn dành cho giai đoạn tăng trưởng và đáp ứng cỡ giống ghi trên bao bì. Khối lượng mỗi gói là khối lượng đóng gói.'),
