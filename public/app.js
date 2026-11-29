@@ -1,4 +1,17 @@
 const menu = document.querySelector('.menu-toggle')
+const refillTimers = document.querySelectorAll('[data-refill-time]')
+if (refillTimers.length) {
+  const refreshRefills = () => {
+    const now = Date.now()
+    for (const timer of refillTimers) {
+      const hours = Math.ceil((Number(timer.dataset.refillTime) - now) / 3600000)
+      timer.textContent = hours <= 0 ? 'Đã đến lịch dự kiến' :
+        'Còn ' + (hours >= 24 ? Math.floor(hours / 24) + ' ngày ' : '') + (hours % 24) + ' giờ'
+    }
+  }
+  refreshRefills()
+  setInterval(refreshRefills, 60000)
+}
 const carousel = document.querySelector('[data-promotions]')
 if (carousel) {
   const slides = [...carousel.querySelectorAll('.promotion-slide')]

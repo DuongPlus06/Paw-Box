@@ -338,6 +338,10 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .subscription-entry + .subscription-entry { border-top: 1px solid var(--line); }
 .subscription-entry p { font-size: 13px; }
 .subscription-code { overflow-wrap: anywhere; }
+.refill-schedule { padding: 8px 10px; border-radius: 8px; background: #e8efe2; color: #244132; font-size: 13px; }
+.admin-refill h3 { margin-top: 8px; overflow-wrap: anywhere; }
+.admin-refill > p { margin-block: 4px; }
+#the-mau form { margin-top: 10px; }
 .shipping-address { white-space: pre-wrap; overflow-wrap: anywhere; }
 .subscription-edit summary { cursor: pointer; color: var(--green); font-size: 13px; font-weight: 700; }
 .subscription-edit form { margin-top: 9px; }

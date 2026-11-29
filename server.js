@@ -1,14 +1,14 @@
 import express from 'express'
 import QRCode from 'qrcode'
 import { DatabaseSync } from 'node:sqlite'
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { products, guides, needs } from './catalog.js'
 import { guidePosts } from './guide-posts.js'
 import { campaignPrice, christmas, christmasProduct, christmasStatus } from './campaigns.js'
-import { accountLoginURL, createAccounts, migrateAccounts, validEmail } from './accounts.js'
+import { accountLoginURL, createAccounts, migrateAccounts } from './accounts.js'
 import {
   catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
 } from './food-catalog.js'
@@ -96,6 +96,14 @@ transaction(() => {
   migrateFoodPackaging(db)
   migrateCatalogExpansion(db)
   migrateAccounts(db)
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-schedule-1')").run().changes) {
+    db.exec(`
+      ALTER TABLE subscriptions ADD COLUMN phone TEXT NOT NULL DEFAULT '';
+      ALTER TABLE subscriptions ADD COLUMN next_at INTEGER;
+      UPDATE subscriptions SET next_at=(unixepoch(created) + interval_days * 86400) * 1000;
+    `)
+  }
+  db.exec('CREATE TABLE IF NOT EXISTS refill_demo_cards (user_id INTEGER PRIMARY KEY REFERENCES accounts(id), token TEXT NOT NULL)')
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
@@ -240,7 +248,7 @@ app.post('/contact', (req, res) => {
 })
 app.get('/policies', (req, res) => page(req, res, 'Chính sách', ui.policies()))
 
-const subscriptionRows = db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name,
+const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at, json_extract(c.document,'$.name') AS product_name,
     json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
     WHERE s.user_id=? OR (s.user_id IS NULL AND s.sid=?) ORDER BY s.created DESC, s.rowid DESC`)
 const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
@@ -250,25 +258,47 @@ const latestOrder = id => {
 }
 const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
   ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
-    req.user, accountLoginURL(subscriptionPath(form.slug || ''))), status)
+    req.user, accountLoginURL(subscriptionPath(form.slug || '')),
+    req.user ? Boolean(db.prepare('SELECT 1 FROM refill_demo_cards WHERE user_id=?').get(req.user.id)) : false), status)
 app.get('/subscription', (req, res) => {
   const previous = req.user && latestOrder(req.user.id)
-  return renderSubscriptions(req, res, { name: req.user?.name, email: req.user?.email, address: previous?.address, slug: str(req.query.product, 80) })
+  return renderSubscriptions(req, res, { name: req.user?.name, phone: previous?.phone, address: previous?.address, slug: str(req.query.product, 80) })
+})
+const validRefillPhone = phone => /^(?:\+84|0)\d{9}$/.test(phone.replace(/[ .-]/g, ''))
+const refillDayMs = 86400000
+app.post('/subscription/demo-card', (req, res) => {
+  if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
+  if (req.body?.action === 'remove') {
+    db.prepare('DELETE FROM refill_demo_cards WHERE user_id=?').run(req.user.id)
+    return res.redirect(303, '/subscription?status=card-removed#the-mau')
+  }
+  if (req.body?.action !== 'add') return res.sendStatus(400)
+  const keyFile = resolve(data, 'demo-card-key')
+  try { writeFileSync(keyFile, randomBytes(32), { flag: 'wx', mode: 0o600 }) }
+  catch (error) { if (error.code !== 'EEXIST') throw error }
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', readFileSync(keyFile), iv)
+  cipher.setAAD(Buffer.from(String(req.user.id)))
+  const token = Buffer.concat([cipher.update(randomBytes(32)), cipher.final()])
+  const encrypted = Buffer.concat([iv, cipher.getAuthTag(), token]).toString('base64url')
+  db.prepare('INSERT OR IGNORE INTO refill_demo_cards(user_id,token) VALUES (?,?)').run(req.user.id, encrypted)
+  return res.redirect(303, '/subscription?status=card-added#the-mau')
 })
 app.post('/subscription', (req, res) => {
-  const form = fields(req.body || {}, 'slug name email interval policy address', 351)
+  const form = fields(req.body || {}, 'slug name phone interval policy address', 351)
   if (!req.user) return res.redirect(303, accountLoginURL(subscriptionPath(form.slug)))
-  if (!form.name || form.name.length > 120 || !validEmail(form.email) || !form.address || form.address.length > 350 ||
+  if (!form.name || form.name.length > 120 || form.phone.length > 20 || !validRefillPhone(form.phone) || !form.address || form.address.length > 350 ||
     !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
-    return renderSubscriptions(req, res, form, 'Hãy kiểm tra tên, email, địa chỉ giao, chu kỳ và xác nhận điều kiện đăng ký.', 400)
+    return renderSubscriptions(req, res, form, 'Hãy kiểm tra tên, số điện thoại, địa chỉ giao, chu kỳ và xác nhận điều kiện đăng ký.', 400)
   }
   const result = transaction(() => {
     if (!isRecurring(product(form.slug))) return 'Chọn một sản phẩm đang có tùy chọn giao định kỳ.'
     const existing = db.prepare("SELECT code FROM subscriptions WHERE user_id=? AND slug=? AND status='requested'").get(req.user.id, form.slug)
     if (existing) return 'Bạn đã có một đăng ký cho sản phẩm này. Hãy xem danh sách bên dưới để quản lý.'
     const code = 'SUB-' + randomBytes(6).toString('hex').toUpperCase()
-    db.prepare('INSERT INTO subscriptions(code,sid,slug,name,email,interval_days,user_id,address) VALUES (?,?,?,?,?,?,?,?)')
-      .run(code, req.sid, form.slug, form.name, form.email, Number(form.interval), req.user.id, form.address)
+    const interval = Number(form.interval)
+    db.prepare("INSERT INTO subscriptions(code,sid,slug,name,email,interval_days,user_id,address,phone,next_at) VALUES (?,?,?,?,'',?,?,?,?,?)")
+      .run(code, req.sid, form.slug, form.name, interval, req.user.id, form.address, form.phone, Date.now() + interval * refillDayMs)
     return ''
   })
   if (result) return renderSubscriptions(req, res, form, result, 400)
@@ -283,12 +313,14 @@ app.post('/subscription/cancel', (req, res) => {
 })
 app.post('/subscription/edit', (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
-  const { code, address, interval } = fields(req.body || {}, 'code address interval', 351)
-  if (!address || address.length > 350 || !Object.hasOwn(intervals, interval)) {
-    return renderSubscriptions(req, res, {}, 'Nhập địa chỉ giao và chọn chu kỳ hợp lệ.', 400)
+  const { code, address, interval, phone } = fields(req.body || {}, 'code address interval phone', 351)
+  if (!address || address.length > 350 || !Object.hasOwn(intervals, interval) || phone.length > 20 || !validRefillPhone(phone)) {
+    return renderSubscriptions(req, res, {}, 'Kiểm tra số điện thoại, địa chỉ giao và chu kỳ.', 400)
   }
-  const updated = db.prepare("UPDATE subscriptions SET address=?,interval_days=? WHERE code=? AND user_id=? AND status='requested'")
-    .run(address, Number(interval), code, req.user.id)
+  const days = Number(interval)
+  const updated = db.prepare(`UPDATE subscriptions SET address=?,phone=?,
+    next_at=CASE WHEN interval_days<>? OR next_at IS NULL THEN ? ELSE next_at END,interval_days=?
+    WHERE code=? AND user_id=? AND status='requested'`).run(address, phone, days, Date.now() + days * refillDayMs, days, code, req.user.id)
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, '/subscription?status=updated#dang-ky-cua-ban')
 })
@@ -398,7 +430,7 @@ const adminTabs = {
   guides: () => ui.adminGuides(allGuides()),
   orders: () => ui.adminOrders(db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
     db.prepare('SELECT * FROM messages ORDER BY id DESC').all()),
-  refills: () => ui.adminRefills(db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
 const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
