@@ -6,8 +6,43 @@ if (cardForm) {
   const expiry = cardForm.querySelector('[data-expiry]')
   const cvv = cardForm.querySelector('[data-cvv]')
   const error = cardForm.querySelector('[data-demo-card-error]')
+  const dialog = cardForm.closest('dialog')
+  for (const button of document.querySelectorAll('[data-open-card], [data-payment-add]')) {
+    button.addEventListener('click', () => dialog.showModal())
+  }
+  dialog.querySelector('[data-close-card]').addEventListener('click', () => dialog.close())
+  const choices = document.querySelector('.payment-choice')
+  if (choices) {
+    const saved = choices.querySelector('[data-card-options]').cloneNode(true)
+    saved.removeAttribute('data-card-options')
+    for (const radio of saved.querySelectorAll('input')) {
+      radio.name = 'dialog_card'
+      radio.addEventListener('click', () => {
+        const original = [...choices.querySelectorAll('[name="payment_card"]')].find(input => input.value === radio.value)
+        if (original) original.checked = true
+        dialog.close()
+      })
+    }
+    dialog.insertBefore(saved, cardForm)
+  }
+  const showCards = () => {
+    const card = choices?.querySelector('[name="payment_method"]:checked')?.value === 'card'
+    if (choices) choices.querySelector('[data-payment-cards]').hidden = !card
+  }
+  choices?.addEventListener('change', event => {
+    showCards()
+    if (event.target.value === 'card') dialog.showModal()
+  })
+  for (const field of [pan, cvv]) field.addEventListener('input', () => {
+    field.value = field.value.replace(/\D/g, '')
+    const brand = pan.value.startsWith('4') ? 'Visa' : /^5[1-5]/.test(pan.value) ? 'Mastercard' : ''
+    const mark = cardForm.querySelector('[data-card-brand]')
+    mark.textContent = brand
+    mark.className = brand ? 'card-logo ' + brand.toLowerCase() : ''
+  })
   cardForm.querySelector('[data-save-demo-card]').disabled = false
-  cardForm.addEventListener('submit', event => {
+  cardForm.addEventListener('submit', async event => {
+    event.preventDefault()
     const sample = samples.find(option => option.number === pan.value.replace(/[ -]/g, ''))
     let message = ''
     if (!sample) message = 'Số thẻ được hỗ trợ: Visa 4242 4242 4242 4242 hoặc Mastercard 5555 5555 5555 4444.'
@@ -22,6 +57,33 @@ if (cardForm) {
     }
     cardForm.elements.card.value = sample.id
     pan.value = expiry.value = cvv.value = ''
+    if (!choices) { cardForm.submit(); return }
+    try {
+      const signedIn = document.querySelector('.account-link.signed-in')
+      if (signedIn) {
+        const response = await fetch(cardForm.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(cardForm)) })
+        if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error()
+      }
+      const options = choices.querySelector('[data-card-options]')
+      let input = [...options.querySelectorAll('input')].find(input => input.value === sample.id)
+      if (!input) {
+        const label = document.createElement('label')
+        label.className = 'payment-card-option'
+        input = document.createElement('input')
+        input.type = 'radio'; input.name = 'payment_card'; input.value = sample.id
+        const brand = document.createElement('span')
+        brand.className = 'card-logo ' + sample.id
+        brand.textContent = sample.id === 'visa' ? 'VISA' : 'Mastercard'
+        label.append(input, brand, document.createTextNode(' •••• ' + sample.number.slice(-4)))
+        options.append(label)
+      }
+      input.checked = true
+      dialog.close()
+      showCards()
+    } catch {
+      error.textContent = 'Chưa lưu được thẻ. Vui lòng thử lại.'
+      error.hidden = false
+    }
   })
 }
 const refillTimers = document.querySelectorAll('[data-refill-time]')

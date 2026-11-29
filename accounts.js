@@ -186,7 +186,8 @@ export function createAccounts(db, transaction, publicOrigin) {
     })
     const settings = (req, res, error = '', status = 200) => {
       const account = db.prepare('SELECT name,password_hash FROM accounts WHERE id=?').get(req.user.id)
-      return page(req, res, 'Cài đặt tài khoản', ui.accountSettings(account.name, Boolean(account.password_hash), req.query.saved, error), status)
+      const cards = db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id)
+      return page(req, res, 'Cài đặt tài khoản', ui.accountSettings(account.name, Boolean(account.password_hash), req.query.saved, error, cards), status)
     }
     app.get('/account/settings', (req, res) => req.user ? settings(req, res) : res.redirect(accountLoginURL('/account/settings')))
     app.post('/account/settings/name', (req, res) => {

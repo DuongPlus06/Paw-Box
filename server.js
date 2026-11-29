@@ -116,6 +116,9 @@ transaction(() => {
       DROP TABLE refill_demo_cards;
     `)
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('payment-methods-1')").run().changes) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cod'; ALTER TABLE subscriptions ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'pending';")
+  }
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
@@ -260,7 +263,16 @@ app.post('/contact', (req, res) => {
 })
 app.get('/policies', (req, res) => page(req, res, 'Chính sách', ui.policies()))
 
-const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at, json_extract(c.document,'$.name') AS product_name,
+const wallet = req => req.user ? db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []
+const payment = (req, body) => {
+  const method = str(body?.payment_method) || 'cod'
+  const card = str(body?.payment_card)
+  if (method === 'cod') return { payment_method: 'cod', payment_status: 'pending' }
+  if (method !== 'card' || !Object.hasOwn(ui.demoCardTypes, card)) return null
+  if (req.user && !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=? AND card_id=?').get(req.user.id, card)) return null
+  return { payment_method: 'card', payment_status: 'pending', card_label: ui.demoCardTypes[card].label }
+}
+const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name,
     json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
     WHERE s.user_id=? OR (s.user_id IS NULL AND s.sid=?) ORDER BY s.created DESC, s.rowid DESC`)
 const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
@@ -271,7 +283,7 @@ const latestOrder = id => {
 const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
   ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
     req.user, accountLoginURL(subscriptionPath(form.slug || '')),
-    req.user ? db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []), status)
+    wallet(req)), status)
 app.get('/subscription', (req, res) => {
   const previous = req.user && latestOrder(req.user.id)
   return renderSubscriptions(req, res, { name: req.user?.name, phone: previous?.phone, address: previous?.address, slug: str(req.query.product, 80) })
@@ -284,7 +296,8 @@ app.post('/subscription/demo-card', (req, res) => {
   const user = req.user.id
   if (!Object.hasOwn(ui.demoCardTypes, card)) return res.sendStatus(400)
   const find = db.prepare('SELECT selected FROM refill_demo_wallet WHERE user_id=? AND card_id=?')
-  const status = result => res.redirect(303, '/subscription?status=' + result + '#the-mau')
+  const status = result => req.get('accept') === 'application/json'
+    ? res.json({ cards: wallet(req) }) : res.redirect(303, '/account/settings?saved=' + result + '#the-mau')
   if (req.body?.action === 'select') {
     const selected = transaction(() => {
       if (!find.get(user, card)) return false
@@ -322,6 +335,8 @@ app.post('/subscription/demo-card', (req, res) => {
 app.post('/subscription', (req, res) => {
   const form = fields(req.body || {}, 'slug name phone interval policy address', 351)
   if (!req.user) return res.redirect(303, accountLoginURL(subscriptionPath(form.slug)))
+  const pay = payment(req, req.body)
+  if (!pay) return renderSubscriptions(req, res, form, 'Hãy chọn phương thức thanh toán và thẻ hợp lệ.', 400)
   if (!form.name || form.name.length > 120 || form.phone.length > 20 || !validRefillPhone(form.phone) || !form.address || form.address.length > 350 ||
     !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
     return renderSubscriptions(req, res, form, 'Hãy kiểm tra tên, số điện thoại, địa chỉ giao, chu kỳ và xác nhận điều kiện đăng ký.', 400)
@@ -334,6 +349,7 @@ app.post('/subscription', (req, res) => {
     const interval = Number(form.interval)
     db.prepare("INSERT INTO subscriptions(code,sid,slug,name,email,interval_days,user_id,address,phone,next_at) VALUES (?,?,?,?,'',?,?,?,?,?)")
       .run(code, req.sid, form.slug, form.name, interval, req.user.id, form.address, form.phone, Date.now() + interval * refillDayMs)
+    db.prepare('UPDATE subscriptions SET payment_method=?,payment_status=? WHERE code=?').run(pay.payment_method, pay.payment_status, code)
     return ''
   })
   if (result) return renderSubscriptions(req, res, form, result, 400)
@@ -392,11 +408,12 @@ app.get('/checkout', (req, res) => {
   if (!cart.length || !cart.every(available)) return res.redirect('/cart')
   const previous = req.user && latestOrder(req.user.id)
   const form = { name: previous?.name || req.user?.name, phone: previous?.phone, address: previous?.address }
-  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart), form, '', req.user))
+  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart), form, '', req.user, wallet(req)))
 })
 app.post('/checkout', (req, res) => {
   const form = fields(req.body || {}, 'name phone address note policy', 1000)
-  const valid = form.name && form.name.length <= 120 && /^\+?[\d .()-]{8,20}$/.test(form.phone) &&
+  const pay = payment(req, req.body)
+  const valid = pay && form.name && form.name.length <= 120 && /^\+?[\d .()-]{8,20}$/.test(form.phone) &&
     form.phone.replace(/\D/g, '').length >= 8 && form.address && form.address.length <= 350 && form.policy === 'yes'
   const result = transaction(() => {
     const cart = getCart(req.sid)
@@ -407,7 +424,7 @@ app.post('/checkout', (req, res) => {
     const { name, phone, address, note } = form
     const items = cart.map(({ slug, name, price, quantity }) => ({ slug, name, price, quantity }))
     db.prepare('INSERT INTO orders(code,sid,document,user_id) VALUES (?,?,?,?)')
-      .run(code, req.sid, JSON.stringify({ name, phone, address, note, ...summary, items }), req.user?.id ?? null)
+      .run(code, req.sid, JSON.stringify({ name, phone, address, note, ...summary, items, ...pay }), req.user?.id ?? null)
     const reserve = db.prepare('UPDATE catalog SET stock=stock-? WHERE slug=? AND stock>=?')
     for (const item of cart) {
       if (!reserve.run(item.quantity, item.slug, item.quantity).changes) throw new Error('Stock changed during checkout')
@@ -417,7 +434,7 @@ app.post('/checkout', (req, res) => {
   })
   if (result.code) return res.redirect(303, '/order/' + result.code)
   if (!result.cart) return res.redirect(303, '/cart')
-  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.', req.user), 400)
+  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.', req.user, wallet(req)), 400)
 })
 const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
 app.get('/order/:code', (req, res) => {
@@ -465,7 +482,7 @@ const adminTabs = {
   guides: () => ui.adminGuides(allGuides()),
   orders: () => ui.adminOrders(db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
     db.prepare('SELECT * FROM messages ORDER BY id DESC').all()),
-  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
 const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
@@ -475,6 +492,16 @@ for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, (req, 
 const editProduct = (req, res, product, editing, error = '', status = 200) => page(req, res,
   editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm', ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
 app.get('/admin/products/new', guard, (req, res) => editProduct(req, res, {}, false))
+app.post('/admin/payment', guard, (req, res) => {
+  const { type, code, state } = fields(req.body || {}, 'type code state')
+  if (!['paid','pending'].includes(state)) return res.sendStatus(400)
+  let updated
+  if (type === 'order') updated = db.prepare("UPDATE orders SET document=json_set(document,'$.payment_status',?) WHERE code=?").run(state, code)
+  else if (type === 'refill') updated = db.prepare('UPDATE subscriptions SET payment_status=? WHERE code=?').run(state, code)
+  else return res.sendStatus(400)
+  if (!updated.changes) return missing(req, res)
+  return res.redirect(303, type === 'order' ? '/admin/orders?saved=1' : '/admin/refills?saved=1')
+})
 app.get('/admin/guides/new', guard, (req, res) => page(req, res, 'Thêm bài viết',
   ui.adminShell('guides', ui.adminNewGuide(), false, '')))
 app.get('/admin/products/edit/:slug', guard, (req, res) => {
