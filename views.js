@@ -42,7 +42,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Những món đồ nhỏ cho cuộc sống<br>cùng thú cưng thêm dễ dàng.</p></div><div><h2>Khám phá</h2><a href="/shop">Cửa hàng</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Giao định kỳ</a><a href="/find-your-box">Tìm box phù hợp</a><a href="/guides">Cẩm nang</a></div><div><h2>Hỗ trợ</h2><a href="/about#lien-he">Liên hệ</a><a href="/policies#van-chuyen">Giao hàng</a><a href="/policies#doi-tra">Đổi trả</a><a href="/policies#rieng-tu">Quyền riêng tư</a></div><div><h2>Paw&amp;Box</h2><a href="/about">Về chúng mình</a><a href="/admin">Quản trị cửa hàng</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Chăm bé mỗi ngày ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count, user) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=14"><script src="/app.js?v=6" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=14"><script src="/app.js?v=7" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Mở menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Điều hướng chính">${nav(path)}</nav><div class="header-actions"><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Tìm sản phẩm">${icon('search')}</a><a href="${user ? '/account' : '/account/login'}" class="icon-button account-link${user ? ' signed-in' : ''}" aria-label="${user ? 'Tài khoản của bạn' : 'Đăng nhập'}">${icon('user')}</a><a href="/cart" class="icon-button cart-link" aria-label="Giỏ hàng">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -297,7 +297,7 @@ const fold = (title, body) => `<details class="panel admin-fold"><summary>${titl
 const subscriptionLabel = row => row.status === 'cancelled' ? 'Đã hủy' : 'Đã ghi nhận'
 const subscriptionProduct = row => row.product_name + ' · ' + speciesNames[row.species]
 const subscriptionMessages = { created: 'Đã lưu đăng ký giao định kỳ.', cancelled: 'Đã hủy đăng ký.', updated: 'Đã cập nhật đăng ký.',
-  'card-added': 'Thẻ mẫu đã được lưu.', 'card-removed': 'Đã gỡ thẻ mẫu.', 'card-selected': 'Đã chọn thẻ thanh toán mẫu.' }
+  'card-added': 'Đã lưu thẻ.', 'card-removed': 'Đã xóa thẻ.', 'card-selected': 'Đã chọn thẻ thanh toán.' }
 const refillDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
 function refillSchedule(row) {
   if (row.status !== 'requested' || !Number.isFinite(row.next_at)) return ''
@@ -310,20 +310,18 @@ export const demoCardTypes = {
   visa: { label: 'Visa', number: '4242424242424242' },
   mastercard: { label: 'Mastercard', number: '5555555555554444' }
 }
-const demoCard = cards => `<section class="panel demo-wallet" id="the-mau"><h2>Thẻ thanh toán · Trình diễn</h2>
-  <p>Chọn thẻ dùng cho refill trong bản trình diễn. Chỉ nhập số thẻ mẫu. Paw&amp;Box không thu tiền.</p>
-  <details class="demo-card-add"><summary>Thêm thẻ mẫu</summary>
+const demoCard = cards => `<section class="panel demo-wallet" id="the-mau"><h2>Thẻ thanh toán</h2>
+  <p>Quản lý thẻ và chọn phương thức thanh toán cho các lần giao refill.</p>
+  <details class="demo-card-add"><summary>Thêm thẻ</summary>
     <form class="form-stack" method="post" action="/subscription/demo-card" data-demo-card autocomplete="off">
       <input type="hidden" name="action" value="add"><input type="hidden" name="card">
-      <div class="demo-presets" aria-label="Điền thẻ mẫu">${Object.entries(demoCardTypes).map(([id, card]) =>
-        `<button type="button" class="button outline" data-card-preset="${id}" data-card-number="${card.number}">Dùng ${e(card.label)} mẫu</button>`).join('')}</div>
       <label class="field"><span>Số thẻ</span><input type="text" data-pan inputmode="numeric" maxlength="23" placeholder="0000 0000 0000 0000" required></label>
       <div class="demo-card-fields">
         <label class="field"><span>Hạn dùng</span><input type="text" data-expiry inputmode="numeric" maxlength="5" placeholder="MM/YY" required></label>
         <label class="field"><span>CVV</span><input type="password" data-cvv inputmode="numeric" maxlength="3" placeholder="123" required></label>
       </div>
       <p class="error" data-demo-card-error role="alert" hidden></p>
-      <button class="button primary" data-save-demo-card disabled>Lưu thẻ mẫu</button>
+      <button class="button primary" data-save-demo-card disabled>Lưu thẻ</button>
     </form>
   </details>
   <div class="demo-saved"><h3>Thẻ đã lưu</h3>${cards.length ? cards.map(saved => {
@@ -331,7 +329,7 @@ const demoCard = cards => `<section class="panel demo-wallet" id="the-mau"><h2>T
     if (!card) return ''
     return `<article class="demo-saved-card"><div><strong>${e(card.label)}</strong><p class="demo-card-mask">•••• •••• •••• ${card.number.slice(-4)}</p></div>
     <form method="post" action="/subscription/demo-card"><input type="hidden" name="card" value="${e(saved.card_id)}">
-    ${saved.selected ? '<span class="admin-status confirmed">Đang chọn</span>' : '<button class="button outline" name="action" value="select">Chọn thẻ</button>'}
+    ${saved.selected ? '<span class="admin-status confirmed">Đang chọn</span>' : '<button class="button outline" name="action" value="select">Chọn thanh toán</button>'}
     <button class="plain remove" name="action" value="remove">Xóa</button></form></article>`
   }).join('') : '<p>Bạn chưa thêm thẻ nào.</p>'}</div></section>`
 export function subscriptions(products, rows, form, status, error, user, loginHref, demoCards) {
@@ -341,7 +339,7 @@ export function subscriptions(products, rows, form, status, error, user, loginHr
     ${products.length ? `${select('slug','Sản phẩm',productOptions,form.slug,'Chọn sản phẩm',true)}${select('interval','Chu kỳ',intervals,form.interval,'Chọn chu kỳ',true)}
     ${input('name','Tên của bạn',form.name,'required maxlength="120" autocomplete="name"')}${input('phone','Số điện thoại',form.phone,'type="tel" required maxlength="20" autocomplete="tel"')}
     ${textarea('address','Địa chỉ giao refill',form.address,'required rows="2" maxlength="350" autocomplete="shipping street-address"')}
-    <label class="checkbox"><input type="checkbox" name="policy" value="yes" ${form.policy === 'yes' ? 'checked' : ''} required><span>Tôi đã đọc <a href="/policies#rieng-tu">chính sách quyền riêng tư</a> và đồng ý lưu thông tin đăng ký demo.</span></label>
+    <label class="checkbox"><input type="checkbox" name="policy" value="yes" ${form.policy === 'yes' ? 'checked' : ''} required><span>Tôi đã đọc <a href="/policies#rieng-tu">chính sách quyền riêng tư</a> và đồng ý lưu thông tin đăng ký.</span></label>
     <button class="button primary">Lưu đăng ký ${icon('arrow',18)}</button>` : '<p>Hiện chưa có sản phẩm cho giao định kỳ.</p>'}</form>` :
     `<section class="panel form-stack"><h2>Quản lý refill bằng tài khoản</h2><p>Đăng nhập để lưu địa chỉ giao, đổi chu kỳ và theo dõi các đăng ký trên thiết bị khác.</p>${button(loginHref,'Đăng nhập để đăng ký')}</section>`}
     <section class="panel subscription-list" id="dang-ky-cua-ban"><h2>Đăng ký của bạn</h2>${notice(typeof status === 'string' && Object.hasOwn(subscriptionMessages,status) ? subscriptionMessages[status] : '', 'success')}

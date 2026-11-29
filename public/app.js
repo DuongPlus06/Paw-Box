@@ -1,26 +1,18 @@
 const menu = document.querySelector('.menu-toggle')
 const cardForm = document.querySelector('[data-demo-card]')
 if (cardForm) {
-  const samples = [...cardForm.querySelectorAll('[data-card-preset]')]
+  const samples = [{ id: 'visa', number: '4242424242424242' }, { id: 'mastercard', number: '5555555555554444' }]
   const pan = cardForm.querySelector('[data-pan]')
   const expiry = cardForm.querySelector('[data-expiry]')
   const cvv = cardForm.querySelector('[data-cvv]')
   const error = cardForm.querySelector('[data-demo-card-error]')
   cardForm.querySelector('[data-save-demo-card]').disabled = false
-  for (const sample of samples) {
-    sample.addEventListener('click', () => {
-      pan.value = sample.dataset.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')
-      expiry.value = '12/' + String(new Date().getFullYear() + 2).slice(-2)
-      cvv.value = '123'
-      error.hidden = true
-    })
-  }
   cardForm.addEventListener('submit', event => {
-    const sample = samples.find(option => option.dataset.cardNumber === pan.value.replace(/[ -]/g, ''))
+    const sample = samples.find(option => option.number === pan.value.replace(/[ -]/g, ''))
     let message = ''
-    if (!sample) message = 'Chỉ dùng số thẻ mẫu Visa hoặc Mastercard. Bấm nút mẫu để điền.'
+    if (!sample) message = 'Số thẻ được hỗ trợ: Visa 4242 4242 4242 4242 hoặc Mastercard 5555 5555 5555 4444.'
     else if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.value) || cvv.value !== '123') {
-      message = 'Nhập hạn dùng theo MM/YY và dùng CVV mẫu 123.'
+      message = 'Nhập hạn dùng theo MM/YY và CVV 123.'
     }
     if (message) {
       event.preventDefault()
@@ -28,7 +20,7 @@ if (cardForm) {
       error.hidden = false
       return
     }
-    cardForm.elements.card.value = sample.dataset.cardPreset
+    cardForm.elements.card.value = sample.id
     pan.value = expiry.value = cvv.value = ''
   })
 }
