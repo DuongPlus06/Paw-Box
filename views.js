@@ -1,9 +1,11 @@
 import { needs, speciesNames } from './catalog.js'
 import { catalogGroups, foodStages, groupOf, intervals, isRecurring } from './food-catalog.js'
 import { detailsFor } from './product-details.js'
+import { christmas } from './campaigns.js'
 
 const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 const money = value => new Intl.NumberFormat('vi-VN').format(value) + ' ₫'
+const displayPrice = p => `<span class="price-pair"><strong>${money(p.price)}</strong>${p.originalPrice ? `<del>${money(p.originalPrice)}</del>` : ''}</span>`
 const kinds = { box: 'Các bộ box', item: 'Mua lẻ', refill: 'Refill' }
 const groupDetails = {
   food: ['box', 'Hộp khởi đầu, bữa ăn hằng ngày và đồ ăn thưởng.'],
@@ -40,7 +42,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Những món đồ nhỏ cho cuộc sống<br>cùng thú cưng thêm dễ dàng.</p></div><div><h2>Khám phá</h2><a href="/shop">Cửa hàng</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Giao định kỳ</a><a href="/find-your-box">Tìm box phù hợp</a><a href="/guides">Cẩm nang</a></div><div><h2>Hỗ trợ</h2><a href="/about#lien-he">Liên hệ</a><a href="/policies#van-chuyen">Giao hàng</a><a href="/policies#doi-tra">Đổi trả</a><a href="/policies#rieng-tu">Quyền riêng tư</a></div><div><h2>Paw&amp;Box</h2><a href="/about">Về chúng mình</a><a href="/admin">Quản trị cửa hàng</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Chăm bé mỗi ngày ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count, user) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=8"><script src="/app.js?v=4" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=9"><script src="/app.js?v=4" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Mở menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Điều hướng chính">${nav(path)}</nav><div class="header-actions"><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Tìm sản phẩm">${icon('search')}</a><a href="${user ? '/account' : '/account/login'}" class="icon-button account-link${user ? ' signed-in' : ''}" aria-label="${user ? 'Tài khoản của bạn' : 'Đăng nhập'}">${icon('user')}</a><a href="/cart" class="icon-button cart-link" aria-label="Giỏ hàng">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -92,7 +94,7 @@ function card(p) {
     </div><div class="card-body"><span class="card-meta">${e(animal)} · ${e(needs[p.need])}</span>
     <h3><a href="/shop/${e(p.slug)}">${e(p.name)}</a></h3><p>${e(p.description)}</p>
     <ul class="card-specs" aria-label="Quy cách">${[summary, stage || (p.items.length > 1 ? p.items.length + ' món' : '')].filter(Boolean).map(text => `<li>${e(text)}</li>`).join('')}</ul>
-    <div class="card-bottom"><strong>${money(p.price)}</strong>${add(p, true)}</div></div></article>`
+    <div class="card-bottom">${displayPrice(p)}${add(p, true)}</div></div></article>`
 }
 const grid = ps => `<div class="product-grid">${ps.map(card).join('')}</div>`
 const readTime = content => Math.max(1, Math.ceil((content.match(/[\p{L}\p{N}]+/gu)?.length || 0) / 220)) + ' phút đọc'
@@ -111,19 +113,30 @@ const promotions = [
   ['/images/daily-dog-v2.jpg', 'Sản phẩm nổi bật', 'Daily Balance Meal Box', 'Hộp bữa ăn chia gói dành cho chó trưởng thành.', '/shop/daily-balance-meal-box-cho'],
   ['/images/travel-water-bottle.jpg', 'Phụ kiện đi dạo', 'Mang nước theo cho bé', 'Bình nước 350 ml với máng uống gập gọn.', '/shop/binh-nuoc-di-dao']
 ]
-function heroPromotions() {
+function heroPromotions(christmasState) {
+  const banners = christmasState ? [['/images/combo-cat-v2.jpg', 'Giáng sinh Paw&Box', 'Giảm ' + christmas.discount + '% Meal & Play', christmas.dates, christmas.path], ...promotions] : promotions
   return `<section class="hero-media hero-promotions" aria-label="Chương trình nổi bật" data-promotions>
-    ${promotions.map(([image,label,title,description,href], index) => `<a class="promotion-slide" href="${href}" ${index ? 'inert' : 'data-active'}>
+    ${banners.map(([image,label,title,description,href], index) => `<a class="promotion-slide${href === christmas.path ? ' christmas-slide' : ''}" href="${href}" ${index ? 'inert' : 'data-active'}>
       <img src="${image}" alt="" ${index ? '' : 'fetchpriority="high"'}><div class="promotion-copy"><span>${e(label)}</span><h2>${e(title)}</h2><p>${e(description)}</p><strong>Xem chi tiết ${icon('arrow',16)}</strong></div></a>`).join('')}
     <div class="promotion-controls" hidden aria-label="Điều khiển banner">
       <button type="button" data-prev aria-label="Ảnh trước">‹</button>
-      ${promotions.map(([, , title], index) => `<button type="button" class="promotion-dot" data-slide="${index}" aria-label="Xem banner ${e(title)}" aria-pressed="${index === 0}"></button>`).join('')}
+      ${banners.map(([, , title], index) => `<button type="button" class="promotion-dot" data-slide="${index}" aria-label="Xem banner ${e(title)}" aria-pressed="${index === 0}"></button>`).join('')}
       <button type="button" data-next aria-label="Ảnh tiếp theo">›</button>
       <button type="button" data-pause aria-label="Tạm dừng tự động trượt">Ⅱ</button>
     </div></section>`
 }
-export function home(picks, retail, articles) {
-  return `<div class="wrap"><section class="hero"><div class="hero-copy">${kicker('Bữa ngon và đồ dùng cho bé')}<h1>Chăm bé dễ hơn,<br><em>thương bé nhiều hơn.</em></h1><p>Hộp đồ ăn, đồ chơi và vật phẩm cho chó mèo. Chọn theo loài, độ tuổi và thói quen của bé.</p><div class="hero-actions">${button('/shop','Khám phá cửa hàng')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div>${heroPromotions()}</section>
+export function christmasPage(products, state) {
+  const message = state === 'active' ? 'Giảm ' + christmas.discount + '% cho cả hai phiên bản Meal & Play Combo Box. Giá ưu đãi được áp dụng tự động trong giỏ hàng.' :
+    state === 'upcoming' ? 'Chương trình sẽ mở vào ngày 29/11/2026.' : 'Chương trình đã kết thúc. Bạn vẫn có thể xem các combo đang bán.'
+  return `<div class="wrap inner"><section class="hero campaign christmas-event"><div class="hero-copy">
+    ${kicker(christmas.dates)}<h1>Giáng sinh Paw&amp;Box</h1><p>${e(message)}</p>
+    <div class="hero-actions">${button('#combo-giang-sinh','Xem combo')}</div></div><div class="hero-media"><img src="/images/combo-cat-v2.jpg" alt="Meal & Play Combo Box cho mèo" fetchpriority="high"></div></section>
+    <section class="section" id="combo-giang-sinh"><h2>Meal &amp; Play Combo Box</h2>
+    <p>Áp dụng cho combo chó và mèo từ ${christmas.dates}, theo giờ Việt Nam.</p>
+    ${products.length ? grid(products) : empty('Hiện chưa có combo','Xem những sản phẩm đang có tại cửa hàng.','/shop','Vào cửa hàng')}</section></div>`
+}
+export function home(picks, retail, articles, christmasState) {
+  return `<div class="wrap"><section class="hero"><div class="hero-copy">${kicker('Bữa ngon và đồ dùng cho bé')}<h1>Chăm bé dễ hơn,<br><em>thương bé nhiều hơn.</em></h1><p>Hộp đồ ăn, đồ chơi và vật phẩm cho chó mèo. Chọn theo loài, độ tuổi và thói quen của bé.</p><div class="hero-actions">${button('/shop','Khám phá cửa hàng')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div>${heroPromotions(christmasState)}</section>
   <section class="values" aria-label="Giá trị Paw&Box">${values.map(([glyph,title,sub]) => `<div class="value"><span class="value-icon">${icon(glyph, 24)}</span><div><strong>${title}</strong><span>${sub}</span></div></div>`).join('')}</section>
   ${picks.length ? `<section class="section home-food">${sectionHeader('Bộ sưu tập Paw&Box','Đồ ăn cho chó và mèo','Hộp khởi đầu, bữa ăn hằng ngày, món thưởng và gói refill.','/shop?group=food','Xem tất cả hộp đồ ăn')}
     ${Object.entries({ dog: 'Đồ ăn cho chó', cat: 'Đồ ăn cho mèo', all: 'Đồ ăn cho chó và mèo' }).map(([species, title]) => {
@@ -186,7 +199,7 @@ function comboSaving(p, related) {
   return separatePrice > p.price ? `<p class="combo-saving">Tiết kiệm ${money(separatePrice - p.price)} so với mua lẻ cùng các món (${money(separatePrice)}).</p>` : ''
 }
 export function product(p, related) {
-  return `<div class="wrap inner">${crumb(catalogGroups[groupOf(p)],'/shop?group=' + groupOf(p))}<section class="detail">${productPhoto(p)}<div class="detail-copy">${kicker(speciesNames[p.species] + ' · ' + needs[p.need])}<h1>${e(p.name)}</h1><p>${e(p.description)}</p><strong class="detail-price">${money(p.price)}</strong>${comboSaving(p,related)}<p class="stock">${p.stock ? 'Còn ' + p.stock + ' sản phẩm' : 'Tạm hết hàng'}</p><div class="detail-actions">${add(p)}${button('/product-guide/' + p.slug,'Hướng dẫn','outline','qr')}</div>${recurringLink(p)}</div></section>
+  return `<div class="wrap inner">${crumb(catalogGroups[groupOf(p)],'/shop?group=' + groupOf(p))}<section class="detail">${productPhoto(p)}<div class="detail-copy">${kicker(speciesNames[p.species] + ' · ' + needs[p.need])}<h1>${e(p.name)}</h1><p>${e(p.description)}</p><div class="detail-price">${displayPrice(p)}</div>${comboSaving(p,related)}<p class="stock">${p.stock ? 'Còn ' + p.stock + ' sản phẩm' : 'Tạm hết hàng'}</p><div class="detail-actions">${add(p)}${button('/product-guide/' + p.slug,'Hướng dẫn','outline','qr')}</div>${recurringLink(p)}</div></section>
   <section class="detail-info"><div class="panel"><h2>${p.kind === 'box' ? 'Trong box có gì?' : 'Thông tin sản phẩm'}</h2>${itemList(p)}</div><div class="panel"><h2>Đối tượng và cách dùng</h2><p>${e(p.usage)}</p><h3>Lưu ý</h3><p>${e(p.caution)}</p><a class="text-link" href="/product-guide/${e(p.slug)}">Đọc hướng dẫn và xem QR ${icon('arrow',17)}</a></div></section>${productDetails(p)}${relatedGrid(related)}</div>`
 }
 export function productGuide(p, related) {
@@ -262,7 +275,7 @@ export function policies() {
 const totalsBlock = (t, cart, showItems = false) => `${showItems ? `<ul class="order-items">${cart.map(p => `<li><span>${e(p.name)} × ${p.quantity}</span><strong>${money(p.price * p.quantity)}</strong></li>`).join('')}</ul>` : ''}<dl class="totals"><div><dt>Tạm tính</dt><dd>${money(t.subtotal)}</dd></div><div><dt>Phí giao hàng</dt><dd>${t.shipping ? money(t.shipping) : 'Miễn phí'}</dd></div><div><dt>Tổng cộng</dt><dd>${money(t.total)}</dd></div></dl>`
 export function cart(items, t, error) {
   const canOrder = items.every(p => p.active && p.quantity <= p.stock)
-  return `<div class="wrap inner">${heading('','Giỏ hàng','Xem lại món đã chọn và chi phí giao hàng.')}${notice(error,'error')}${items.length ? `<div class="checkout-grid"><section class="panel cart-items">${items.map(p => `<article class="cart-row">${photo(p)}<div><h2>${p.active ? `<a href="/shop/${e(p.slug)}">${e(p.name)}</a>` : e(p.name)}</h2><p>${money(p.price)}</p>${!p.active || p.quantity > p.stock ? notice(p.active && p.stock ? 'Chỉ còn ' + p.stock + ' sản phẩm.' : 'Sản phẩm hiện chưa thể đặt.','error') : ''}</div><form class="quantity-form" method="post" action="/cart"><input name="slug" type="hidden" value="${e(p.slug)}"><label><span>Số lượng</span><input aria-label="Số lượng ${e(p.name)}" type="number" min="1" max="${Math.min(99,Math.max(p.stock,p.quantity))}" name="quantity" value="${p.quantity}" required></label><button type="submit" name="action" value="set" class="plain">Cập nhật</button><button type="submit" name="action" value="remove" class="plain remove" formnovalidate>Xóa</button></form><strong class="line-price">${money(p.price * p.quantity)}</strong></article>`).join('')}</section><aside class="panel summary"><h2>Tóm tắt đơn hàng</h2>${totalsBlock(t,items)}${canOrder ? button('/checkout','Tiến hành đặt hàng') : notice('Hãy cập nhật các món vượt quá tồn kho.','error')}<a href="/shop">Tiếp tục mua sắm</a></aside></div>` : empty('Giỏ của bạn đang trống','Khám phá các box, món mua lẻ và refill cho bé.','/shop','Đến cửa hàng','bag')}</div>`
+  return `<div class="wrap inner">${heading('','Giỏ hàng','Xem lại món đã chọn và chi phí giao hàng.')}${notice(error,'error')}${items.length ? `<div class="checkout-grid"><section class="panel cart-items">${items.map(p => `<article class="cart-row">${photo(p)}<div><h2>${p.active ? `<a href="/shop/${e(p.slug)}">${e(p.name)}</a>` : e(p.name)}</h2><p>${displayPrice(p)}</p>${!p.active || p.quantity > p.stock ? notice(p.active && p.stock ? 'Chỉ còn ' + p.stock + ' sản phẩm.' : 'Sản phẩm hiện chưa thể đặt.','error') : ''}</div><form class="quantity-form" method="post" action="/cart"><input name="slug" type="hidden" value="${e(p.slug)}"><label><span>Số lượng</span><input aria-label="Số lượng ${e(p.name)}" type="number" min="1" max="${Math.min(99,Math.max(p.stock,p.quantity))}" name="quantity" value="${p.quantity}" required></label><button type="submit" name="action" value="set" class="plain">Cập nhật</button><button type="submit" name="action" value="remove" class="plain remove" formnovalidate>Xóa</button></form><strong class="line-price">${money(p.price * p.quantity)}</strong></article>`).join('')}</section><aside class="panel summary"><h2>Tóm tắt đơn hàng</h2>${totalsBlock(t,items)}${canOrder ? button('/checkout','Tiến hành đặt hàng') : notice('Hãy cập nhật các món vượt quá tồn kho.','error')}<a href="/shop">Tiếp tục mua sắm</a></aside></div>` : empty('Giỏ của bạn đang trống','Khám phá các box, món mua lẻ và refill cho bé.','/shop','Đến cửa hàng','bag')}</div>`
 }
 export function checkout(items, t, form = {}, error = '', user) {
   return `<div class="wrap inner">${heading('','Đặt hàng','Kiểm tra chi phí và nhập thông tin nhận hàng mẫu.')}<div class="checkout-grid"><form action="/checkout" method="post" class="panel form-stack"><h2>Thông tin nhận hàng</h2>${user ? '' : '<p class="auth-hint"><a href="/account/login?next=%2Fcheckout">Đăng nhập</a> để lưu đơn vào lịch sử mua hàng.</p>'}${notice('Đặt hàng trải nghiệm. Đơn được ghi nhận để kiểm tra quy trình. Paw&Box chưa thu tiền hoặc giao hàng.')}${notice(error,'error')}${input('name','Họ và tên',form.name,'required maxlength="120" autocomplete="name"')}${input('phone','Số điện thoại',form.phone,'type="tel" required maxlength="20" autocomplete="tel"')}${textarea('address','Địa chỉ',form.address,'rows="2" required maxlength="350" autocomplete="street-address"')}${textarea('note','Ghi chú (tùy chọn)',form.note,'rows="3" maxlength="1000"')}<label class="checkbox"><input type="checkbox" name="policy" value="yes" ${form.policy === 'yes' ? 'checked' : ''} required><span>Tôi đã đọc <a href="/policies" target="_blank" rel="noopener">chính sách giao hàng, đổi trả và quyền riêng tư</a>.</span></label><button class="button primary">Gửi đơn demo ${icon('arrow',18)}</button></form><aside class="panel summary"><h2>Đơn hàng của bạn</h2>${totalsBlock(t,items,true)}<a href="/cart">Quay lại giỏ hàng</a></aside></div></div>`

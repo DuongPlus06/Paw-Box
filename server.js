@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { products, guides, needs } from './catalog.js'
 import { guidePosts } from './guide-posts.js'
+import { campaignPrice, christmas, christmasProduct, christmasStatus } from './campaigns.js'
 import { accountLoginURL, createAccounts, migrateAccounts, validEmail } from './accounts.js'
 import {
   catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
@@ -137,7 +138,7 @@ app.use(express.urlencoded({ extended: false, limit: '64kb' }))
 const fromRow = row => ({ ...JSON.parse(row.document), ...('stock' in row ? { stock: row.stock } : {}) })
 const allProducts = () => db.prepare('SELECT * FROM catalog ORDER BY rowid').all().map(fromRow)
 const allGuides = () => db.prepare('SELECT * FROM guides ORDER BY rowid').all().map(fromRow)
-const list = () => allProducts().filter(p => p.active)
+const list = (now = Date.now()) => allProducts().filter(p => p.active).map(p => campaignPrice(p, now))
 const articles = () => allGuides().filter(g => g.active).reverse()
 const storedProduct = slug => {
   const row = db.prepare('SELECT * FROM catalog WHERE slug=?').get(slug)
@@ -145,14 +146,14 @@ const storedProduct = slug => {
 }
 const product = slug => {
   const p = storedProduct(slug)
-  return p?.active ? p : undefined
+  return p?.active ? campaignPrice(p) : undefined
 }
 const guidedProduct = slug => {
   const p = storedProduct(slug)
   return p?.active || p?.legacy ? p : undefined
 }
-const getCart = id => db.prepare('SELECT p.*,c.quantity FROM carts c JOIN catalog p USING(slug) WHERE sid=? ORDER BY c.rowid').all(id)
-  .map(row => ({ ...fromRow(row), quantity: row.quantity }))
+const getCart = (id, now = Date.now()) => db.prepare('SELECT p.*,c.quantity FROM carts c JOIN catalog p USING(slug) WHERE sid=? ORDER BY c.rowid').all(id)
+  .map(row => ({ ...campaignPrice(fromRow(row), now), quantity: row.quantity }))
 const count = id => db.prepare('SELECT COALESCE(SUM(quantity),0) AS n FROM carts WHERE sid=?').get(id).n
 const totals = cart => {
   const subtotal = cart.reduce((sum, p) => sum + p.price * p.quantity, 0)
@@ -169,10 +170,16 @@ const validImage = value => /^\/images\/[\w.-]+\.(jpg|png|webp)$/.test(value)
 const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
 
 app.get('/', (req, res) => {
-  const catalog = list()
+  const now = Date.now()
+  const catalog = list(now)
   const featured = catalog.filter(p => (p.kind === 'box' && groupOf(p) === 'food') || (p.kind === 'refill' && p.stage))
   const retail = catalog.filter(p => p.kind === 'item' && groupOf(p) === 'food')
-  return page(req, res, '', ui.home(featured, retail, articles().slice(0, 3)))
+  return page(req, res, '', ui.home(featured, retail, articles().slice(0, 3),
+    christmasStatus(now) !== 'ended' && catalog.some(christmasProduct) ? christmasStatus(now) : ''))
+})
+app.get(christmas.path, (req, res) => {
+  const now = Date.now()
+  return page(req, res, 'Giáng sinh Paw&Box', ui.christmasPage(list(now).filter(christmasProduct), christmasStatus(now)))
 })
 app.get('/shop', (req, res) => {
   const f = fields(req.query, 'group species kind need price q', 80)
