@@ -193,13 +193,10 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .product-details { margin-top: 20px; }
 .product-details p, .product-details ul { max-width: 74ch; }
 .product-details h3 { margin-top: 14px; font-size: 16px; }
-.ingredient-reference { margin-block: 16px; padding: 13px 16px; border-radius: 11px; background: var(--sage); }
-.ingredient-reference h3 { margin-top: 0; }
-.ingredient-reference p { margin-top: 5px; }
-.ingredient-reference ul, .product-sources ul { margin: 7px 0 0; padding-inline-start: 22px; }
-.product-sources { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 12px; font-size: 13px; }
-.product-sources summary { width: fit-content; max-width: 100%; cursor: pointer; font-weight: 700; }
-.product-sources a { overflow-wrap: anywhere; }
+.product-ingredients { margin-block: 18px; padding-block: 15px; border-block: 1px solid var(--line); }
+.product-ingredients h3 { margin-top: 0; }
+.product-ingredients ul { margin-block: 6px; padding-inline-start: 20px; }
+.ingredient-note { font-size: 13px; }
 .text-link { display: inline-flex; align-items: center; gap: 5px; }
 .qr-panel { text-align: center; }
 .qr-panel img { width: min(180px,100%); height: auto; margin: 17px auto; }
