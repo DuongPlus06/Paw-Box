@@ -387,13 +387,18 @@ app.post('/admin/logout', (req, res) => {
   res.clearCookie('paw_admin', { httpOnly: true, sameSite: 'strict', secure: req.secureCookie })
   return res.redirect(303, '/admin/login')
 })
-const admin = (req, res, error = '', status = 200) => page(req, res, 'Quản trị', ui.admin(
-  allProducts(), allGuides(), db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
-  db.prepare('SELECT * FROM messages ORDER BY id DESC').all(),
-  db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
-    FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all(),
-  req.query.saved === '1', error), status)
-app.get('/admin', guard, (req, res) => admin(req, res))
+const adminTabs = {
+  products: () => ui.adminProducts(allProducts()),
+  guides: () => ui.adminGuides(allGuides()),
+  orders: () => ui.adminOrders(db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
+    db.prepare('SELECT * FROM messages ORDER BY id DESC').all()),
+  refills: () => ui.adminRefills(db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+    FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
+}
+const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
+  ui.adminShell(tab, adminTabs[tab](), req.query.saved === '1', error), status)
+app.get('/admin', guard, (_req, res) => res.redirect('/admin/products'))
+for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, (req, res) => admin(req, res, tab))
 app.post('/admin/products', guard, (req, res) => {
   const b = req.body || {}
   const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
@@ -405,24 +410,24 @@ app.post('/admin/products', guard, (req, res) => {
     !Object.hasOwn(needs, p.need) || !validImage(p.image) || !p.description || !p.usage || !p.caution || price === null || stock === null ||
     !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
     related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
-    return admin(req, res, 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh nội bộ, mã liên quan và bốn cột cho mỗi món.', 400)
+    return admin(req, res, 'products', 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh nội bộ, mã liên quan và bốn cột cho mỗi món.', 400)
   }
   saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes', legacy: storedProduct(p.slug)?.legacy === true })
-  return res.redirect(303, '/admin?saved=1#san-pham')
+  return res.redirect(303, '/admin/products?saved=1')
 })
 app.post('/admin/guides', guard, (req, res) => {
   const b = req.body || {}
   const g = { ...fields(b, 'slug title tag image summary', 600), content: str(b.content, 16000) }
-  if (!validSlug(g.slug) || Object.values(g).some(value => !value) || !validImage(g.image)) return admin(req, res, 'Kiểm tra nội dung bài viết và đường dẫn ảnh nội bộ.', 400)
+  if (!validSlug(g.slug) || Object.values(g).some(value => !value) || !validImage(g.image)) return admin(req, res, 'guides', 'Kiểm tra nội dung bài viết và đường dẫn ảnh nội bộ.', 400)
   saveGuide({ ...g, active: b.active === 'yes' })
-  return res.redirect(303, '/admin?saved=1#bai-viet')
+  return res.redirect(303, '/admin/guides?saved=1')
 })
 app.post('/admin/orders', guard, (req, res) => {
   const b = fields(req.body || {}, 'code status')
   if (!Object.hasOwn(ui.orderStates, b.status) || !db.prepare('UPDATE orders SET status=? WHERE code=?').run(b.status, b.code).changes) {
-    return admin(req, res, 'Không tìm thấy đơn hoặc trạng thái chưa hợp lệ.', 400)
+    return admin(req, res, 'orders', 'Không tìm thấy đơn hoặc trạng thái chưa hợp lệ.', 400)
   }
-  return res.redirect(303, '/admin?saved=1#don-hang')
+  return res.redirect(303, '/admin/orders?saved=1')
 })
 app.use((req, res) => missing(req, res))
 app.use((error, req, res, next) => {
