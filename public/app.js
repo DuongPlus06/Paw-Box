@@ -43,16 +43,20 @@ if (cardForm) {
     const mark = cardForm.querySelector('[data-card-brand]')
     mark.textContent = brand
     mark.className = brand ? 'card-logo ' + brand.toLowerCase() : ''
+    cardForm.querySelector('[data-pan-count]').textContent = pan.value.length + '/16 chữ số'
+    error.hidden = true
   })
   cardForm.querySelector('[data-save-demo-card]').disabled = false
   cardForm.addEventListener('submit', async event => {
     event.preventDefault()
     const sample = samples.find(option => option.number === pan.value.replace(/[ -]/g, ''))
     let message = ''
-    if (!sample) message = 'Số thẻ được hỗ trợ: Visa 4242 4242 4242 4242 hoặc Mastercard 5555 5555 5555 4444.'
-    else if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.value) || cvv.value !== '123') {
-      message = 'Nhập hạn dùng theo MM/YY và CVV 123.'
-    }
+    const digits = pan.value.replace(/\D/g, '')
+    if (digits.length !== 16) message = 'Số thẻ cần đủ 16 chữ số. Bạn đang nhập ' + digits.length + ' chữ số.'
+    else if (!sample) message = 'Số thẻ được hỗ trợ: Visa 4242 4242 4242 4242 hoặc Mastercard 5555 5555 5555 4444.'
+    else if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.value)) message = 'Nhập hạn dùng theo MM/YY, ví dụ 12/29.'
+    else if (new Date(2000 + Number(expiry.value.slice(3)), Number(expiry.value.slice(0,2)), 1) <= new Date()) message = 'Thẻ đã hết hạn. Nhập hạn dùng trong tương lai, ví dụ 12/29.'
+    else if (cvv.value !== '123') message = 'Dùng CVV 123 cho thẻ này.'
     if (message) {
       event.preventDefault()
       error.textContent = message
