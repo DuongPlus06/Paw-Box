@@ -9,5 +9,5 @@ export const christmasProduct = p => eligible.has(p.slug)
 export function campaignPrice(product, now = Date.now()) {
   if (!christmasProduct(product) || christmasStatus(now) !== 'active') return product
   const price = Math.ceil(product.price * (100 - christmas.discount) / 100)
-  return price < product.price ? { ...product, originalPrice: product.price, price } : product
+  return price < product.price ? { ...product, originalPrice: product.price, discountPercent: christmas.discount, price } : product
 }

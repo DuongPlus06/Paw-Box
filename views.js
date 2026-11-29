@@ -42,7 +42,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Những món đồ nhỏ cho cuộc sống<br>cùng thú cưng thêm dễ dàng.</p></div><div><h2>Khám phá</h2><a href="/shop">Cửa hàng</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Giao định kỳ</a><a href="/find-your-box">Tìm box phù hợp</a><a href="/guides">Cẩm nang</a></div><div><h2>Hỗ trợ</h2><a href="/about#lien-he">Liên hệ</a><a href="/policies#van-chuyen">Giao hàng</a><a href="/policies#doi-tra">Đổi trả</a><a href="/policies#rieng-tu">Quyền riêng tư</a></div><div><h2>Paw&amp;Box</h2><a href="/about">Về chúng mình</a><a href="/admin">Quản trị cửa hàng</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Chăm bé mỗi ngày ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count, user) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=9"><script src="/app.js?v=4" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box có hộp đồ ăn, đồ chơi, vật phẩm và refill dành cho chó và mèo."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=11"><script src="/app.js?v=4" defer></script></head><body><a class="skip" href="#main">Đến nội dung chính</a><div class="announcement">${icon('box', 15)} Hộp đồ ăn và phụ kiện cho chó mèo</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Mở menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Điều hướng chính">${nav(path)}</nav><div class="header-actions"><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Tìm sản phẩm">${icon('search')}</a><a href="${user ? '/account' : '/account/login'}" class="icon-button account-link${user ? ' signed-in' : ''}" aria-label="${user ? 'Tài khoản của bạn' : 'Đăng nhập'}">${icon('user')}</a><a href="/cart" class="icon-button cart-link" aria-label="Giỏ hàng">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -89,6 +89,7 @@ function card(p) {
   return `<article class="card product-card"><div class="card-media">
     <a href="/shop/${e(p.slug)}" aria-label="Xem ${e(label)}">${photo(p)}</a>
     ${p.badge ? `<span class="product-badge ${e(p.need)}">${e(p.badge)}</span>` : ''}
+    ${p.discountPercent ? `<span class="sale-badge" aria-label="Giảm ${p.discountPercent}%">−${p.discountPercent}%</span>` : ''}
     <div class="card-features" id="${e(featureId)}"><strong>Điểm nổi bật</strong><ul>${highlights.map(text => `<li>${icon('check',15)}<span>${e(text)}</span></li>`).join('')}</ul></div>
     <button type="button" class="feature-toggle" aria-label="Điểm nổi bật của ${e(label)}" aria-controls="${e(featureId)}" aria-expanded="false" hidden>${icon('info',20)}</button>
     </div><div class="card-body"><span class="card-meta">${e(animal)} · ${e(needs[p.need])}</span>
@@ -114,7 +115,7 @@ const promotions = [
   ['/images/travel-water-bottle.jpg', 'Phụ kiện đi dạo', 'Mang nước theo cho bé', 'Bình nước 350 ml với máng uống gập gọn.', '/shop/binh-nuoc-di-dao']
 ]
 function heroPromotions(christmasState) {
-  const banners = christmasState ? [['/images/combo-cat-v2.jpg', 'Giáng sinh Paw&Box', 'Giảm ' + christmas.discount + '% Meal & Play', christmas.dates, christmas.path], ...promotions] : promotions
+  const banners = christmasState ? [['/images/christmas-campaign.jpg', 'Giáng sinh Paw&Box', 'Giảm ' + christmas.discount + '% Meal & Play', christmas.dates, christmas.path], ...promotions] : promotions
   return `<section class="hero-media hero-promotions" aria-label="Chương trình nổi bật" data-promotions>
     ${banners.map(([image,label,title,description,href], index) => `<a class="promotion-slide${href === christmas.path ? ' christmas-slide' : ''}" href="${href}" ${index ? 'inert' : 'data-active'}>
       <img src="${image}" alt="" ${index ? '' : 'fetchpriority="high"'}><div class="promotion-copy"><span>${e(label)}</span><h2>${e(title)}</h2><p>${e(description)}</p><strong>Xem chi tiết ${icon('arrow',16)}</strong></div></a>`).join('')}
@@ -130,7 +131,7 @@ export function christmasPage(products, state) {
     state === 'upcoming' ? 'Chương trình sẽ mở vào ngày 29/11/2026.' : 'Chương trình đã kết thúc. Bạn vẫn có thể xem các combo đang bán.'
   return `<div class="wrap inner"><section class="hero campaign christmas-event"><div class="hero-copy">
     ${kicker(christmas.dates)}<h1>Giáng sinh Paw&amp;Box</h1><p>${e(message)}</p>
-    <div class="hero-actions">${button('#combo-giang-sinh','Xem combo')}</div></div><div class="hero-media"><img src="/images/combo-cat-v2.jpg" alt="Meal & Play Combo Box cho mèo" fetchpriority="high"></div></section>
+    <div class="hero-actions">${button('#combo-giang-sinh','Xem combo')}</div></div><div class="hero-media"><img src="/images/christmas-campaign.jpg" alt="Hộp Paw&Box bên cành thông và quả châu Giáng sinh" fetchpriority="high"></div></section>
     <section class="section" id="combo-giang-sinh"><h2>Meal &amp; Play Combo Box</h2>
     <p>Áp dụng cho combo chó và mèo từ ${christmas.dates}, theo giờ Việt Nam.</p>
     ${products.length ? grid(products) : empty('Hiện chưa có combo','Xem những sản phẩm đang có tại cửa hàng.','/shop','Vào cửa hàng')}</section></div>`

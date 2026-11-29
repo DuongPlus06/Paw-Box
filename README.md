@@ -51,6 +51,8 @@ Trong **Tài khoản → Cài đặt tài khoản**, khách có thể sửa tên
 
 ## Ảnh giao diện
 
+`public/images/christmas-campaign.jpg` được tạo bằng ImageGen từ ảnh Meal & Play Combo Box. Prompt giữ nguyên hộp kraft và ba túi thức ăn, đặt trên nền xanh thông với cành thông, quả châu đỏ và ánh đèn vàng. Phần dưới ảnh để tối và thoáng để đặt nội dung banner.
+
 Ảnh trong [public/images](public/images) được tạo bằng ImageGen tích hợp và tối ưu sang JPEG. Bộ prompt dùng các mô tả sau.
 
 | Ảnh | Nội dung prompt |
