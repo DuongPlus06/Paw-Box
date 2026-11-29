@@ -1,0 +1,39 @@
+# Paw&Box
+
+Cửa hàng mẫu cho chó và mèo, xây bằng Node.js 24, Express và SQLite. Giao diện tiếng Việt có ba nhóm sản phẩm gồm hộp đồ ăn và dinh dưỡng, vật phẩm và phụ kiện, combo và tùy chọn linh hoạt. Website hỗ trợ mua lẻ, refill, gợi ý theo hồ sơ thú cưng, hướng dẫn QR, đặt đơn và đăng ký giao định kỳ demo.
+
+## Chạy trên máy Windows này
+
+Mở PowerShell trong thư mục dự án và chạy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Mở [cửa hàng](http://127.0.0.1:3000/) hoặc [trang quản trị](http://127.0.0.1:3000/admin). Lần chạy đầu tạo cơ sở dữ liệu mẫu tại `data/pawbox.sqlite` và mật khẩu quản trị ngẫu nhiên tại `data/admin-password.txt`. Bạn cũng có thể đặt biến môi trường `ADMIN_PASSWORD` trước khi khởi động.
+
+Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start`. Máy chủ mặc định lắng nghe tại `127.0.0.1:3000`. Biến `PORT` đổi cổng, `HOST` đổi địa chỉ lắng nghe và `PAWBOX_DATA` đổi thư mục dữ liệu.
+
+## Dùng bản trải nghiệm
+
+- Đặt hàng chỉ ghi nhận đơn và cập nhật tồn kho demo. Dùng thông tin nhận hàng mẫu khi thử. Phí giao hàng demo là 30.000 ₫ và miễn phí từ 350.000 ₫.
+- Quản trị viên có thể thêm, chỉnh sửa hoặc ẩn sản phẩm và bài viết, chỉnh giá và tồn kho, xem phản hồi và cập nhật trạng thái đơn. Ảnh sản phẩm đặt trong `public/images` và được tham chiếu bằng đường dẫn như `/images/starter.jpg`.
+- [Giao định kỳ](http://127.0.0.1:3000/subscription) lưu yêu cầu mỗi 2 hoặc 4 tuần cho hộp bữa ăn hoặc refill theo loài. Khách có thể hủy trên trình duyệt đã đăng ký. Quản trị viên xem yêu cầu trong mục Đăng ký định kỳ. Demo chỉ lưu yêu cầu, chưa tự tạo đơn hoặc thu tiền.
+- Khi nâng cấp từ danh mục cũ, SQLite thêm các sản phẩm mới một lần và ẩn bốn box chăm sóc cũ khỏi cửa hàng. Hướng dẫn QR cũ và lịch sử đơn vẫn truy cập được.
+- Mã QR tải được trên trang hướng dẫn của từng sản phẩm. Đặt `PUBLIC_URL` thành địa chỉ gốc mà thiết bị quét truy cập được trước khi tải mã để in hoặc chia sẻ. Khi thử qua mạng nội bộ, đặt thêm `HOST=0.0.0.0` và dùng địa chỉ IP nội bộ trong `PUBLIC_URL`. Mã tạo với cấu hình mặc định dẫn đến máy đang chạy website.
+- Ảnh, cấu hình sản phẩm, tồn kho và giá là dữ liệu minh họa. Thông tin thành phần và điều kiện giao dịch cần được xác nhận trước khi mở bán.
+
+## Ảnh giao diện
+
+Ảnh trong [public/images](public/images) được tạo bằng ImageGen tích hợp và tối ưu sang JPEG. Bộ prompt dùng các mô tả sau.
+
+| Ảnh | Nội dung prompt |
+|---|---|
+| `hero.jpg` | Ảnh thương mại chân thực, chó golden và mèo mướp ngồi cạnh hộp kraft mở có biểu tượng chân thú và chữ PAW&BOX, nền xanh olive, ánh sáng mềm từ trái. |
+| `starter.jpg`, `clean.jpg`, `play.jpg` | Ảnh sản phẩm khung ngang trên nền trơn. Ba hộp kraft mở lần lượt chứa khăn, chai bơm, dây nút và thẻ; dầu gội, xịt và khăn; dây cotton và bóng cao su cam đất. |
+| `cat.jpg`, `towel.jpg`, `rope.jpg`, `refill.jpg` | Ảnh danh mục tối giản với ánh sáng ban ngày. Hộp mèo có khăn, cần chơi gỗ và thẻ kraft. Các ảnh còn lại chụp khăn microfiber màu kem, dây cotton xanh kem và túi refill xanh cạnh chai xịt. |
+| `guide-welcome.jpg`, `guide-clean.jpg`, `guide-play.jpg` | Ba ảnh cẩm nang chụp mèo mướp khám phá phòng khách, tay gấp khăn cạnh chai xịt và chó golden chơi dây cotton cùng người, dùng tông kem và xanh lá dịu. |
+| `food-hero.jpg` | Chó golden và mèo mướp trên nền xanh sage, cạnh hộp PAW&BOX có gói thức ăn, bát đất nung và dây cotton. |
+| `food-starter.jpg`, `food-daily.jpg`, `food-treat.jpg`, `food-refill.jpg` | Ảnh catalogue với các gói thức ăn đóng kín tông kem, xanh sage và cam đất. Hộp khởi đầu có thẻ, hộp bữa ăn có bát hạt, hộp thưởng có đĩa snack và refill có các gói đứng cạnh nhau. |
+| `meal-play.jpg`, `cat-combo.jpg`, `cat-play.jpg`, `slow-bowl.jpg`, `hemp-toy.jpg`, `rubber-ball.jpg` | Ảnh combo đồ ăn với dây cotton hoặc cần trêu mèo và ảnh phụ kiện chụp riêng trên nền trơn, với ánh sáng tự nhiên dịu. |
+| `{starter,daily,treat,refill,combo}-{dog,cat}.jpg` | Chỉnh ảnh sản phẩm bằng ImageGen. Giữ phối cảnh catalogue, ánh sáng mềm và vật liệu kraft. In dấu chân và chữ **PAW&BOX** trực tiếp trên hộp hoặc túi. Bản chó dùng mặt chó tai cụp trên nền xanh sage. Bản mèo dùng mặt mèo tai nhọn có ria trên nền cam đất. |

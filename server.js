@@ -1,0 +1,363 @@
+import express from 'express'
+import QRCode from 'qrcode'
+import { DatabaseSync } from 'node:sqlite'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { products, guides, needs } from './catalog.js'
+import { catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateFoodPackaging, newProducts } from './food-catalog.js'
+import * as ui from './views.js'
+
+const root = dirname(fileURLToPath(import.meta.url))
+const data = resolve(process.env.PAWBOX_DATA || resolve(root, 'data'))
+mkdirSync(data, { recursive: true })
+const db = new DatabaseSync(resolve(data, 'pawbox.sqlite'))
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  PRAGMA journal_mode = WAL;
+  PRAGMA busy_timeout = 5000;
+  CREATE TABLE IF NOT EXISTS catalog (slug TEXT PRIMARY KEY, document TEXT NOT NULL, stock INTEGER NOT NULL CHECK(stock>=0));
+  CREATE TABLE IF NOT EXISTS guides (slug TEXT PRIMARY KEY, document TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS carts (sid TEXT NOT NULL, slug TEXT NOT NULL REFERENCES catalog(slug), quantity INTEGER NOT NULL, PRIMARY KEY(sid,slug));
+  CREATE TABLE IF NOT EXISTS orders (code TEXT PRIMARY KEY, sid TEXT NOT NULL, document TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'received', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, name TEXT, email TEXT, message TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+  CREATE TABLE IF NOT EXISTS subscriptions (
+    code TEXT PRIMARY KEY, sid TEXT NOT NULL, slug TEXT NOT NULL REFERENCES catalog(slug),
+    name TEXT NOT NULL, email TEXT NOT NULL, interval_days INTEGER NOT NULL CHECK(interval_days IN (14,28)),
+    status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','cancelled')),
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS active_subscription ON subscriptions(sid,slug) WHERE status='requested';
+  CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY);
+`)
+const writeProduct = db.prepare('INSERT INTO catalog VALUES(?,?,?) ON CONFLICT(slug) DO UPDATE SET document=excluded.document,stock=excluded.stock')
+const writeGuide = db.prepare('INSERT INTO guides VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET document=excluded.document')
+const saveProduct = (p) => { const { stock, ...doc } = p; writeProduct.run(p.slug, JSON.stringify(doc), stock) }
+const saveGuide = g => writeGuide.run(g.slug, JSON.stringify(g))
+const transaction = fn => {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = fn()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+transaction(() => {
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('seed-1')").run().changes) {
+    products.forEach(p => saveProduct({ ...p, active: true }))
+    guides.forEach(g => saveGuide({ ...g, active: true }))
+  }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-images-1')").run().changes) {
+    const update = db.prepare("UPDATE guides SET document=json_set(document,'$.image',?) WHERE slug=? AND json_extract(document,'$.image')=?")
+    const previous = { 'nhung-ngay-dau': '/images/hero.jpg', 've-sinh-can-ho': '/images/clean.jpg', 'chon-do-choi': '/images/play.jpg' }
+    for (const guide of guides) update.run(guide.image, guide.slug, previous[guide.slug])
+  }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('food-catalog-1')").run().changes) {
+    const add = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
+    for (const { stock, ...p } of newProducts) add.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
+    const archive = db.prepare("UPDATE catalog SET document=json_set(document,'$.active',json('false'),'$.legacy',json('true')) WHERE slug=?")
+    for (const slug of legacyBoxes) archive.run(slug)
+  }
+  migrateFoodPackaging(db)
+})
+
+const passFile = resolve(data, 'admin-password.txt')
+let password = process.env.ADMIN_PASSWORD
+if (!password) {
+  try { writeFileSync(passFile, randomBytes(15).toString('base64url'), { flag: 'wx', mode: 0o600 }) }
+  catch (error) { if (error.code !== 'EEXIST') throw error }
+  password = readFileSync(passFile, 'utf8').trim()
+}
+const secret = randomBytes(32)
+const app = express()
+const port = Number(process.env.PORT || '3000')
+const host = process.env.HOST || '127.0.0.1'
+app.disable('x-powered-by')
+app.use(express.static(resolve(root, 'public'), {
+  maxAge: '1h',
+  setHeaders(res, filename) {
+    if (filename.endsWith('.css')) res.setHeader('Cache-Control', 'no-cache')
+  }
+}))
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' })
+  const origin = req.get('origin')
+  if (req.method === 'POST' && (req.get('sec-fetch-site') === 'cross-site' ||
+      (origin && origin !== (process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).origin : req.protocol + '://' + req.get('host'))))) {
+    return res.sendStatus(403)
+  }
+  const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map(value => value.trim().split('=')))
+  req.sid = /^[a-f0-9]{48}$/.test(cookies.paw_cart || '') ? cookies.paw_cart : randomBytes(24).toString('hex')
+  const secure = req.secure || process.env.PUBLIC_URL?.startsWith('https:')
+  req.secureCookie = Boolean(secure)
+  if (req.sid !== cookies.paw_cart) res.cookie('paw_cart', req.sid, { httpOnly: true, sameSite: 'lax', secure, maxAge: 30 * 86400000 })
+  req.adminToken = cookies.paw_admin || ''
+  next()
+})
+app.use(express.urlencoded({ extended: false, limit: '64kb' }))
+
+const fromRow = row => ({ ...JSON.parse(row.document), ...('stock' in row ? { stock: row.stock } : {}) })
+const allProducts = () => db.prepare('SELECT * FROM catalog ORDER BY rowid').all().map(fromRow)
+const allGuides = () => db.prepare('SELECT * FROM guides ORDER BY rowid').all().map(fromRow)
+const list = () => allProducts().filter(p => p.active)
+const articles = () => allGuides().filter(g => g.active)
+const storedProduct = slug => {
+  const row = db.prepare('SELECT * FROM catalog WHERE slug=?').get(slug)
+  return row && fromRow(row)
+}
+const product = slug => {
+  const p = storedProduct(slug)
+  return p?.active ? p : undefined
+}
+const guidedProduct = slug => {
+  const p = storedProduct(slug)
+  return p?.active || p?.legacy ? p : undefined
+}
+const getCart = id => db.prepare('SELECT p.*,c.quantity FROM carts c JOIN catalog p USING(slug) WHERE sid=? ORDER BY c.rowid').all(id)
+  .map(row => ({ ...fromRow(row), quantity: row.quantity }))
+const count = id => db.prepare('SELECT COALESCE(SUM(quantity),0) AS n FROM carts WHERE sid=?').get(id).n
+const totals = cart => {
+  const subtotal = cart.reduce((sum, p) => sum + p.price * p.quantity, 0)
+  const shipping = subtotal === 0 || subtotal >= 350000 ? 0 : 30000
+  return { subtotal, shipping, total: subtotal + shipping }
+}
+const available = p => p.active && p.quantity <= p.stock
+const page = (req, res, title, main, status = 200) => res.status(status).send(ui.layout(title, main, req.path, count(req.sid)))
+const missing = (req, res) => page(req, res, 'Trang chưa tìm thấy', ui.notFound(), 404)
+const str = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : ''
+const int = (value, max) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
+const validSlug = value => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+const validImage = value => /^\/images\/[\w.-]+\.(jpg|png|webp)$/.test(value)
+const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
+
+app.get('/', (req, res) => {
+  const boxes = list().filter(p => p.kind === 'box' && groupOf(p) === 'food')
+  const featured = ['starter','daily','treats'].map(need => boxes.find(p => p.need === need)).filter(Boolean)
+  return page(req, res, '', ui.home(featured, articles().slice(0, 3)))
+})
+app.get('/shop', (req, res) => {
+  const f = fields(req.query, 'group species kind need price q', 80)
+  const norm = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+  const options = list().filter(p =>
+    (!f.group || groupOf(p) === f.group) && (!f.species || p.species === f.species || p.species === 'all') && (!f.kind || p.kind === f.kind) &&
+    (!f.need || p.need === f.need) && (!f.price || (f.price === 'under' ? p.price < 150000 : p.price >= 150000)) &&
+    (!f.q || norm(p.name + ' ' + p.description).includes(norm(f.q))))
+  return page(req, res, 'Cửa hàng', ui.shop(options, f))
+})
+const related = p => p.related.map(product).filter(Boolean)
+app.get('/shop/:slug', (req, res) => {
+  const p = product(req.params.slug)
+  if (!p && guidedProduct(req.params.slug)?.legacy) return res.redirect('/product-guide/' + req.params.slug)
+  return p ? page(req, res, p.name, ui.product(p, related(p))) : missing(req, res)
+})
+app.get('/starter-box', (req, res) => page(req, res, 'Starter Food Box', ui.campaign(list().filter(p => p.kind === 'box' && p.need === 'starter' && groupOf(p) === 'food'))))
+app.get('/find-your-box', (req, res) => {
+  const profile = fields(req.query, 'species age size need sensitivity')
+  const valid = Object.entries(profile).every(([key, value]) => Object.hasOwn(ui.profileOptions[key], value))
+  const stage = profile.age === 'young' ? 'young' : 'adult'
+  const suitable = p => p.kind === 'box' && p.stock > 0 && [profile.species, 'all'].includes(p.species) &&
+    (!p.stage || (p.stage === stage && profile.sensitivity === 'no')) &&
+    !(p.need === 'combo' && profile.size === 'small')
+  const options = valid ? list().filter(suitable) : []
+  const backup = { starter: 'daily', daily: 'starter', combo: 'daily' }
+  const match = options.find(p => p.need === profile.need) || options.find(p => p.need === backup[profile.need])
+  return page(req, res, 'Tìm box phù hợp', ui.find(profile, valid, match))
+})
+app.get('/guides', (req, res) => page(req, res, 'Cẩm nang', ui.guidesPage(articles())))
+app.get('/guides/:slug', (req, res) => {
+  const guide = articles().find(g => g.slug === req.params.slug)
+  return guide ? page(req, res, guide.title, ui.article(guide)) : missing(req, res)
+})
+app.get('/product-guide/:slug', (req, res) => {
+  const p = guidedProduct(req.params.slug)
+  return p ? page(req, res, 'Hướng dẫn ' + p.name, ui.productGuide(p, related(p))) : missing(req, res)
+})
+app.get('/qr/:slug', async (req, res) => {
+  const p = guidedProduct(req.params.slug)
+  if (!p) return missing(req, res)
+  const base = process.env.PUBLIC_URL || (host === '127.0.0.1' ? 'http://127.0.0.1:' + port : req.protocol + '://' + req.get('host'))
+  const url = new URL('/product-guide/' + p.slug, base)
+  return res.type('png').send(await QRCode.toBuffer(url.href, { width: 280, margin: 2 }))
+})
+app.get('/about', (req, res) => page(req, res, 'Về Paw&Box', ui.about(req.query.sent === '1')))
+app.post('/contact', (req, res) => {
+  const form = fields(req.body || {}, 'name email message', 3000)
+  if (!form.name || form.name.length > 120 || form.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || !form.message) {
+    return page(req, res, 'Liên hệ', ui.about(false, 'Hãy nhập tên, email hợp lệ và nội dung.', form), 400)
+  }
+  db.prepare('INSERT INTO messages(name,email,message) VALUES (?,?,?)').run(form.name, form.email, form.message)
+  return res.redirect(303, '/about?sent=1#lien-he')
+})
+app.get('/policies', (req, res) => page(req, res, 'Chính sách', ui.policies()))
+
+const subscriptionRows = db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name,
+    json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
+    WHERE s.sid=? ORDER BY s.created DESC, s.rowid DESC`)
+const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
+  ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.sid), form, req.query.status, error), status)
+app.get('/subscription', (req, res) => renderSubscriptions(req, res, { slug: str(req.query.product) }))
+app.post('/subscription', (req, res) => {
+  const form = fields(req.body || {}, 'slug name email interval policy', 200)
+  if (!form.name || form.name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ||
+    !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
+    return renderSubscriptions(req, res, form, 'Hãy chọn chu kỳ, nhập tên, email hợp lệ và xác nhận điều kiện demo.', 400)
+  }
+  const result = transaction(() => {
+    if (!isRecurring(product(form.slug))) return 'Chọn một sản phẩm đang có tùy chọn giao định kỳ.'
+    const existing = db.prepare("SELECT code FROM subscriptions WHERE sid=? AND slug=? AND status='requested'").get(req.sid, form.slug)
+    if (existing) return 'Bạn đã có một đăng ký cho sản phẩm này. Hãy xem danh sách bên dưới để quản lý.'
+    const code = 'SUB-' + randomBytes(6).toString('hex').toUpperCase()
+    db.prepare('INSERT INTO subscriptions(code,sid,slug,name,email,interval_days) VALUES (?,?,?,?,?,?)')
+      .run(code, req.sid, form.slug, form.name, form.email, Number(form.interval))
+    return ''
+  })
+  if (result) return renderSubscriptions(req, res, form, result, 400)
+  return res.redirect(303, '/subscription?status=created#dang-ky-cua-ban')
+})
+app.post('/subscription/cancel', (req, res) => {
+  const updated = db.prepare("UPDATE subscriptions SET status='cancelled' WHERE code=? AND sid=? AND status='requested'")
+    .run(str(req.body?.code), req.sid)
+  if (!updated.changes) return missing(req, res)
+  return res.redirect(303, '/subscription?status=cancelled#dang-ky-cua-ban')
+})
+
+app.get('/cart', (req, res) => {
+  const cart = getCart(req.sid)
+  return page(req, res, 'Giỏ hàng', ui.cart(cart, totals(cart)))
+})
+app.post('/cart', (req, res) => {
+  const { slug, action } = fields(req.body || {}, 'slug action')
+  const quantity = int(req.body?.quantity, 99)
+  let p
+  const error = transaction(() => {
+    p = product(slug)
+    const previous = db.prepare('SELECT quantity FROM carts WHERE sid=? AND slug=?').get(req.sid, slug)
+    const next = action === 'add' ? (previous?.quantity || 0) + quantity : quantity
+    if (!['add','set','remove'].includes(action)) return 'Thao tác chưa hợp lệ.'
+    if (action === 'remove' || (action === 'set' && quantity === 0)) {
+      db.prepare('DELETE FROM carts WHERE sid=? AND slug=?').run(req.sid, slug)
+    } else if (quantity === null || quantity < 1 || !p || next > p.stock || next > 99) {
+      return 'Số lượng vượt quá tồn kho hoặc sản phẩm đã ngừng bán.'
+    } else {
+      db.prepare('INSERT INTO carts VALUES (?,?,?) ON CONFLICT(sid,slug) DO UPDATE SET quantity=excluded.quantity').run(req.sid, slug, next)
+    }
+    return ''
+  })
+  if (req.get('accept') === 'application/json') return res.status(error ? 400 : 200).json({ error, count: count(req.sid), name: p?.name })
+  if (!error) return res.redirect(303, '/cart')
+  const cart = getCart(req.sid)
+  return page(req, res, 'Giỏ hàng', ui.cart(cart, totals(cart), error), 400)
+})
+app.get('/checkout', (req, res) => {
+  const cart = getCart(req.sid)
+  if (!cart.length || !cart.every(available)) return res.redirect('/cart')
+  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart)))
+})
+app.post('/checkout', (req, res) => {
+  const form = fields(req.body || {}, 'name phone address note policy', 1000)
+  const valid = form.name && form.name.length <= 120 && /^\+?[\d .()-]{8,20}$/.test(form.phone) &&
+    form.phone.replace(/\D/g, '').length >= 8 && form.address && form.address.length <= 350 && form.policy === 'yes'
+  const result = transaction(() => {
+    const cart = getCart(req.sid)
+    if (!cart.length || !cart.every(available)) return {}
+    const summary = totals(cart)
+    if (!valid) return { cart, summary }
+    const code = 'PB-' + randomBytes(6).toString('hex').toUpperCase()
+    const { name, phone, address, note } = form
+    const items = cart.map(({ slug, name, price, quantity }) => ({ slug, name, price, quantity }))
+    db.prepare('INSERT INTO orders(code,sid,document) VALUES (?,?,?)').run(code, req.sid, JSON.stringify({ name, phone, address, note, ...summary, items }))
+    const reserve = db.prepare('UPDATE catalog SET stock=stock-? WHERE slug=? AND stock>=?')
+    for (const item of cart) {
+      if (!reserve.run(item.quantity, item.slug, item.quantity).changes) throw new Error('Stock changed during checkout')
+    }
+    db.prepare('DELETE FROM carts WHERE sid=?').run(req.sid)
+    return { code }
+  })
+  if (result.code) return res.redirect(303, '/order/' + result.code)
+  if (!result.cart) return res.redirect(303, '/cart')
+  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.'), 400)
+})
+const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
+app.get('/order/:code', (req, res) => {
+  const row = db.prepare('SELECT * FROM orders WHERE code=? AND sid=?').get(req.params.code, req.sid)
+  return row ? page(req, res, 'Đã ghi nhận đơn', ui.order(readOrder(row))) : missing(req, res)
+})
+
+const digest = value => createHmac('sha256', secret).update(value).digest('hex')
+const equal = (a, b) => timingSafeEqual(Buffer.from(digest(a), 'hex'), Buffer.from(digest(b), 'hex'))
+const authenticated = req => {
+  const [expires, token] = req.adminToken.split('.')
+  return !!token && /^\d+$/.test(expires) && Number(expires) > Date.now() && equal(token, digest(expires))
+}
+const guard = (req, res, next) => authenticated(req) ? next() : res.redirect(303, '/admin/login')
+app.get('/admin/login', (req, res) => authenticated(req) ? res.redirect('/admin') : page(req, res, 'Đăng nhập quản trị', ui.login()))
+const loginAttempts = new Map()
+app.post('/admin/login', (req, res) => {
+  const now = Date.now()
+  for (const [ip, attempt] of loginAttempts) if (attempt.until <= now) loginAttempts.delete(ip)
+  const attempt = loginAttempts.get(req.ip) || { count: 0, until: now + 600000 }
+  if (attempt.count >= 12) return page(req, res, 'Đăng nhập quản trị', ui.login('Vui lòng thử lại sau 10 phút.'), 429)
+  if (!equal(str(req.body?.password, 300), password)) {
+    loginAttempts.set(req.ip, { ...attempt, count: attempt.count + 1 })
+    return page(req, res, 'Đăng nhập quản trị', ui.login('Mật khẩu chưa đúng.'), 401)
+  }
+  loginAttempts.delete(req.ip)
+  const expires = String(now + 8 * 3600000)
+  res.cookie('paw_admin', expires + '.' + digest(expires), { httpOnly: true, sameSite: 'strict', secure: req.secureCookie, maxAge: 8 * 3600000 })
+  return res.redirect(303, '/admin')
+})
+app.post('/admin/logout', (req, res) => {
+  res.clearCookie('paw_admin', { httpOnly: true, sameSite: 'strict', secure: req.secureCookie })
+  return res.redirect(303, '/admin/login')
+})
+const admin = (req, res, error = '', status = 200) => page(req, res, 'Quản trị', ui.admin(
+  allProducts(), allGuides(), db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
+  db.prepare('SELECT * FROM messages ORDER BY id DESC').all(),
+  db.prepare(`SELECT s.*, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+    FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all(),
+  req.query.saved === '1', error), status)
+app.get('/admin', guard, (req, res) => admin(req, res))
+app.post('/admin/products', guard, (req, res) => {
+  const b = req.body || {}
+  const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
+  const price = int(b.price, 100000000), stock = int(b.stock, 100000)
+  const items = str(b.items, 16000).split(/\r?\n/).map(line => line.split('|').map(part => part.trim())).filter(parts => parts.some(Boolean))
+  const related = [...new Set(str(b.related, 2000).split(',').map(value => value.trim()).filter(Boolean))]
+  if (!validSlug(p.slug) || !p.name || !['all','dog','cat'].includes(p.species) || !['box','item','refill'].includes(p.kind) ||
+    !Object.hasOwn(catalogGroups, p.group) || !Object.hasOwn(foodStages, p.stage) || ((p.group === 'food' || p.need === 'combo') && !p.stage) ||
+    !Object.hasOwn(needs, p.need) || !validImage(p.image) || !p.description || !p.usage || !p.caution || price === null || stock === null ||
+    !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
+    related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
+    return admin(req, res, 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh nội bộ, mã liên quan và bốn cột cho mỗi món.', 400)
+  }
+  saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes', legacy: storedProduct(p.slug)?.legacy === true })
+  return res.redirect(303, '/admin?saved=1#san-pham')
+})
+app.post('/admin/guides', guard, (req, res) => {
+  const b = req.body || {}
+  const g = { ...fields(b, 'slug title tag image summary', 600), content: str(b.content, 16000) }
+  if (!validSlug(g.slug) || Object.values(g).some(value => !value) || !validImage(g.image)) return admin(req, res, 'Kiểm tra nội dung bài viết và đường dẫn ảnh nội bộ.', 400)
+  saveGuide({ ...g, active: b.active === 'yes' })
+  return res.redirect(303, '/admin?saved=1#bai-viet')
+})
+app.post('/admin/orders', guard, (req, res) => {
+  const b = fields(req.body || {}, 'code status')
+  if (!Object.hasOwn(ui.orderStates, b.status) || !db.prepare('UPDATE orders SET status=? WHERE code=?').run(b.status, b.code).changes) {
+    return admin(req, res, 'Không tìm thấy đơn hoặc trạng thái chưa hợp lệ.', 400)
+  }
+  return res.redirect(303, '/admin?saved=1#don-hang')
+})
+app.use((req, res) => missing(req, res))
+app.use((error, req, res, next) => {
+  console.error(error)
+  if (res.headersSent) return next(error)
+  return page(req, res, 'Có lỗi xảy ra', ui.notFound('Trang gặp sự cố. Vui lòng thử lại.'), error.status || 500)
+})
+app.listen(port, host, () => {
+  console.log('Paw&Box: http://' + host + ':' + port)
+  if (!process.env.ADMIN_PASSWORD) console.log('Admin password file: ' + passFile)
+})

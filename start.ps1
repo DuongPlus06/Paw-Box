@@ -1,0 +1,19 @@
+$ErrorActionPreference = 'Stop'
+$runtime = Get-Command node.exe -ErrorAction SilentlyContinue
+if ($runtime) {
+    $node = $runtime.Source
+} else {
+    $node = Join-Path $env:LOCALAPPDATA 'PawBoxRuntime/node-v24.11.1-win-x64/node.exe'
+}
+if (!(Test-Path -LiteralPath $node)) { throw 'Install Node.js 24 or later before running Paw&Box.' }
+$env:Path = "$(Split-Path -Parent $node);$env:Path"
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    if (!(Test-Path -LiteralPath 'node_modules/express/package.json') -or !(Test-Path -LiteralPath 'node_modules/qrcode/package.json')) {
+        npm.cmd ci
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
+    }
+    & $node server.js
+} finally {
+    Pop-Location
+}
