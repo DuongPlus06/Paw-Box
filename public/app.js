@@ -6,6 +6,10 @@ if (cardForm) {
   const expiry = cardForm.querySelector('[data-expiry]')
   const cvv = cardForm.querySelector('[data-cvv]')
   const error = cardForm.querySelector('[data-demo-card-error]')
+  expiry.addEventListener('input', () => {
+    const digits = expiry.value.replace(/\D/g, '').slice(0, 4)
+    expiry.value = digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits
+  })
   const dialog = cardForm.closest('dialog')
   for (const button of document.querySelectorAll('[data-open-card], [data-payment-add]')) {
     button.addEventListener('click', () => dialog.showModal())
@@ -56,12 +60,11 @@ if (cardForm) {
       return
     }
     cardForm.elements.card.value = sample.id
-    pan.value = expiry.value = cvv.value = ''
-    if (!choices) { cardForm.submit(); return }
+    if (!choices) { pan.value = expiry.value = cvv.value = ''; cardForm.submit(); return }
     try {
       const signedIn = document.querySelector('.account-link.signed-in')
       if (signedIn) {
-        const response = await fetch(cardForm.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(cardForm)) })
+        const response = await fetch(cardForm.getAttribute('action'), { method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(cardForm)) })
         if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error()
       }
       const options = choices.querySelector('[data-card-options]')
@@ -78,6 +81,8 @@ if (cardForm) {
         options.append(label)
       }
       input.checked = true
+      pan.value = expiry.value = cvv.value = ''
+      error.hidden = true
       dialog.close()
       showCards()
     } catch {
