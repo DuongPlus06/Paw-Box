@@ -1,5 +1,6 @@
 import { needs, speciesNames } from './catalog.js'
 import { catalogGroups, foodStages, groupOf, intervals, isRecurring } from './food-catalog.js'
+import { detailsFor } from './product-details.js'
 
 const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 const money = value => new Intl.NumberFormat('vi-VN').format(value) + ' ₫'
@@ -90,7 +91,20 @@ export function shop(ps, f) {
     return matches.length ? `<section class="catalog-section"><div class="catalog-heading"><h2>${e(label)}</h2>${key === 'flexible' ? button('/subscription','Giao định kỳ','outline') : ''}</div>${grid(matches)}</section>` : ''
   }).join('') : empty('Chưa tìm thấy sản phẩm','Bạn có thể đổi bộ lọc hoặc thử tên khác.','/shop','Xem toàn bộ cửa hàng','search')}</div>`
 }
-const itemList = p => `<div class="items-list">${p.items.map(([name,qty,material,usage]) => `<div><h3>${e(name)}</h3><span>${e(qty)} · ${e(material)}</span><p>${e(usage)}</p></div>`).join('')}</div>`
+const itemList = p => `<div class="items-list">${p.items.map(([name,qty,material,usage]) => {
+  const label = detailsFor(p.slug)?.ingredients && /ví dụ minh họa/i.test(material) ? 'Xem thành phần tham khảo bên dưới' : material
+  return `<div><h3>${e(name)}</h3><span>${e(qty)} · ${e(label)}</span><p>${e(usage)}</p></div>`
+}).join('')}</div>`
+function productDetails(p) {
+  const details = detailsFor(p.slug)
+  if (!details) return ''
+  const { description, care, ingredients, references } = details
+  return `<section class="panel product-details" aria-labelledby="mo-ta-chi-tiet"><h2 id="mo-ta-chi-tiet">Mô tả chi tiết</h2><p>${e(description)}</p>
+    ${ingredients ? `<div class="ingredient-reference"><h3>Thành phần tham khảo</h3><p>Danh sách chọn lọc từ nhãn của sản phẩm cùng loại. Công thức, thứ tự thành phần và chỉ tiêu dinh dưỡng của mẫu Paw&amp;Box chưa được xác nhận.</p><ul>${ingredients.map(ingredient => `<li>${e(ingredient)}</li>`).join('')}</ul></div>` : ''}
+    <h3>Hướng dẫn sử dụng và bảo quản</h3><p>${e(care)}</p>
+    ${references.length ? `<details class="product-sources"><summary>Nguồn tham khảo</summary><ul>${references.map(([label,url]) => `<li><a href="${e(url)}">${e(label)}</a></li>`).join('')}</ul></details>` : ''}
+  </section>`
+}
 const relatedGrid = (items, title = 'Mua lẻ và refill tương thích') => items.length ? `<section class="section"><h2>${title}</h2>${grid(items)}</section>` : ''
 const recurringLink = p => isRecurring(p) ? `<p class="recurring-link">${button('/subscription?product=' + p.slug,'Chọn giao định kỳ','outline')}</p>` : ''
 function comboSaving(p, related) {
@@ -102,10 +116,10 @@ function comboSaving(p, related) {
 }
 export function product(p, related) {
   return `<div class="wrap inner">${crumb(catalogGroups[groupOf(p)],'/shop?group=' + groupOf(p))}<section class="detail"><figure>${photo(p,'detail-photo',true)}<figcaption>Ảnh minh họa · Cấu hình mẫu Paw&amp;Box</figcaption></figure><div class="detail-copy">${kicker(speciesNames[p.species] + ' · ' + needs[p.need])}<h1>${e(p.name)}</h1><p>${e(p.description)}</p><strong class="detail-price">${money(p.price)}</strong>${comboSaving(p,related)}<p class="stock">${p.stock ? 'Còn ' + p.stock + ' sản phẩm' : 'Tạm hết hàng'}</p><div class="detail-actions">${add(p)}${button('/product-guide/' + p.slug,'Hướng dẫn','outline','qr')}</div>${recurringLink(p)}${notice('Thông tin sản phẩm và giá thuộc danh mục mẫu.')}</div></section>
-  <section class="detail-info"><div class="panel"><h2>${p.kind === 'box' ? 'Trong box có gì?' : 'Thông tin sản phẩm'}</h2>${itemList(p)}</div><div class="panel"><h2>Đối tượng và cách dùng</h2><p>${e(p.usage)}</p><h3>Lưu ý</h3><p>${e(p.caution)}</p><a class="text-link" href="/product-guide/${e(p.slug)}">Đọc hướng dẫn và xem QR ${icon('arrow',17)}</a></div></section>${relatedGrid(related)}</div>`
+  <section class="detail-info"><div class="panel"><h2>${p.kind === 'box' ? 'Trong box có gì?' : 'Thông tin sản phẩm'}</h2>${itemList(p)}</div><div class="panel"><h2>Đối tượng và cách dùng</h2><p>${e(p.usage)}</p><h3>Lưu ý</h3><p>${e(p.caution)}</p><a class="text-link" href="/product-guide/${e(p.slug)}">Đọc hướng dẫn và xem QR ${icon('arrow',17)}</a></div></section>${productDetails(p)}${relatedGrid(related)}</div>`
 }
 export function productGuide(p, related) {
-  return `<div class="wrap inner">${crumb('Cẩm nang','/guides')}${heading('Hướng dẫn sử dụng',p.name,p.description)}<section class="detail-info"><div class="panel"><h2>Thành phần và cách dùng</h2>${itemList(p)}<h3>Lưu ý</h3><p>${e(p.usage)} ${e(p.caution)}</p>${p.active ? button('/shop/' + p.slug,'Xem sản phẩm','outline') : button('/shop','Xem danh mục hiện tại','outline')}</div><aside class="panel qr-panel"><h2>Mã QR hướng dẫn</h2><img src="/qr/${e(p.slug)}" alt="Mã QR mở hướng dẫn ${e(p.name)}" width="180" height="180"><a href="/qr/${e(p.slug)}" download="pawbox-${e(p.slug)}.png">Tải mã QR (PNG)</a></aside></section>${relatedGrid(related,'Mua lại các món tương thích')}<p>${button('/find-your-box','Tìm box cho bé','outline')}</p></div>`
+  return `<div class="wrap inner">${crumb('Cẩm nang','/guides')}${heading('Hướng dẫn sử dụng',p.name,p.description)}<section class="detail-info"><div class="panel"><h2>Thành phần và cách dùng</h2>${itemList(p)}<h3>Lưu ý</h3><p>${e(p.usage)} ${e(p.caution)}</p>${p.active ? button('/shop/' + p.slug,'Xem sản phẩm','outline') : button('/shop','Xem danh mục hiện tại','outline')}</div><aside class="panel qr-panel"><h2>Mã QR hướng dẫn</h2><img src="/qr/${e(p.slug)}" alt="Mã QR mở hướng dẫn ${e(p.name)}" width="180" height="180"><a href="/qr/${e(p.slug)}" download="pawbox-${e(p.slug)}.png">Tải mã QR (PNG)</a></aside></section>${productDetails(p)}${relatedGrid(related,'Mua lại các món tương thích')}<p>${button('/find-your-box','Tìm box cho bé','outline')}</p></div>`
 }
 export function campaign(ps) {
   return `<div class="wrap inner"><section class="hero campaign"><div class="hero-copy">${kicker('Dành cho người mới nuôi')}<h1>Bữa đầu cùng <em>Starter Food Box.</em></h1><p>Các gói thức ăn mẫu dành cho chó hoặc mèo con đã cai sữa, kèm hướng dẫn đọc nhãn và chọn theo độ tuổi.</p><div class="hero-actions">${button('#phien-ban','Chọn phiên bản')}${button('/find-your-box','Tìm box cho bé','outline','spark')}</div></div><div class="hero-media"><img src="/images/food-starter.jpg" alt="Ảnh minh họa Starter Food Box" fetchpriority="high"></div></section>

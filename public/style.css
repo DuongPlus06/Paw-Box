@@ -190,6 +190,16 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .items-list span { color: var(--green); font-size: 13px; font-weight: 600; }
 .items-list p { font-size: 14px; }
 .detail-info h3 { margin-top: 7px; }
+.product-details { margin-top: 20px; }
+.product-details p, .product-details ul { max-width: 74ch; }
+.product-details h3 { margin-top: 14px; font-size: 16px; }
+.ingredient-reference { margin-block: 16px; padding: 13px 16px; border-radius: 11px; background: var(--sage); }
+.ingredient-reference h3 { margin-top: 0; }
+.ingredient-reference p { margin-top: 5px; }
+.ingredient-reference ul, .product-sources ul { margin: 7px 0 0; padding-inline-start: 22px; }
+.product-sources { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 12px; font-size: 13px; }
+.product-sources summary { width: fit-content; max-width: 100%; cursor: pointer; font-weight: 700; }
+.product-sources a { overflow-wrap: anywhere; }
 .text-link { display: inline-flex; align-items: center; gap: 5px; }
 .qr-panel { text-align: center; }
 .qr-panel img { width: min(180px,100%); height: auto; margin: 17px auto; }
