@@ -103,7 +103,19 @@ transaction(() => {
       UPDATE subscriptions SET next_at=(unixepoch(created) + interval_days * 86400) * 1000;
     `)
   }
-  db.exec('CREATE TABLE IF NOT EXISTS refill_demo_cards (user_id INTEGER PRIMARY KEY REFERENCES accounts(id), token TEXT NOT NULL)')
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-demo-wallet-1')").run().changes) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS refill_demo_cards (user_id INTEGER PRIMARY KEY REFERENCES accounts(id), token TEXT NOT NULL);
+      CREATE TABLE refill_demo_wallet (
+        user_id INTEGER NOT NULL REFERENCES accounts(id), card_id TEXT NOT NULL, token TEXT NOT NULL,
+        selected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id,card_id)
+      );
+      CREATE UNIQUE INDEX refill_demo_wallet_selected ON refill_demo_wallet(user_id) WHERE selected=1;
+      INSERT INTO refill_demo_wallet(user_id,card_id,token,selected)
+        SELECT user_id,'visa',token,1 FROM refill_demo_cards;
+      DROP TABLE refill_demo_cards;
+    `)
+  }
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
@@ -259,7 +271,7 @@ const latestOrder = id => {
 const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
   ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
     req.user, accountLoginURL(subscriptionPath(form.slug || '')),
-    req.user ? Boolean(db.prepare('SELECT 1 FROM refill_demo_cards WHERE user_id=?').get(req.user.id)) : false), status)
+    req.user ? db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []), status)
 app.get('/subscription', (req, res) => {
   const previous = req.user && latestOrder(req.user.id)
   return renderSubscriptions(req, res, { name: req.user?.name, phone: previous?.phone, address: previous?.address, slug: str(req.query.product, 80) })
@@ -268,9 +280,28 @@ const validRefillPhone = phone => /^(?:\+84|0)\d{9}$/.test(phone.replace(/[ .-]/
 const refillDayMs = 86400000
 app.post('/subscription/demo-card', (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
+  const card = str(req.body?.card, 40)
+  const user = req.user.id
+  if (!Object.hasOwn(ui.demoCardTypes, card)) return res.sendStatus(400)
+  const find = db.prepare('SELECT selected FROM refill_demo_wallet WHERE user_id=? AND card_id=?')
+  const status = result => res.redirect(303, '/subscription?status=' + result + '#the-mau')
+  if (req.body?.action === 'select') {
+    const selected = transaction(() => {
+      if (!find.get(user, card)) return false
+      db.prepare('UPDATE refill_demo_wallet SET selected=0 WHERE user_id=? AND selected=1').run(user)
+      db.prepare('UPDATE refill_demo_wallet SET selected=1 WHERE user_id=? AND card_id=?').run(user, card)
+      return true
+    })
+    return selected ? status('card-selected') : missing(req, res)
+  }
   if (req.body?.action === 'remove') {
-    db.prepare('DELETE FROM refill_demo_cards WHERE user_id=?').run(req.user.id)
-    return res.redirect(303, '/subscription?status=card-removed#the-mau')
+    transaction(() => {
+      const saved = find.get(user, card)
+      if (!saved) return
+      db.prepare('DELETE FROM refill_demo_wallet WHERE user_id=? AND card_id=?').run(user, card)
+      if (saved.selected) db.prepare('UPDATE refill_demo_wallet SET selected=1 WHERE rowid=(SELECT MIN(rowid) FROM refill_demo_wallet WHERE user_id=?)').run(user)
+    })
+    return status('card-removed')
   }
   if (req.body?.action !== 'add') return res.sendStatus(400)
   const keyFile = resolve(data, 'demo-card-key')
@@ -281,8 +312,12 @@ app.post('/subscription/demo-card', (req, res) => {
   cipher.setAAD(Buffer.from(String(req.user.id)))
   const token = Buffer.concat([cipher.update(randomBytes(32)), cipher.final()])
   const encrypted = Buffer.concat([iv, cipher.getAuthTag(), token]).toString('base64url')
-  db.prepare('INSERT OR IGNORE INTO refill_demo_cards(user_id,token) VALUES (?,?)').run(req.user.id, encrypted)
-  return res.redirect(303, '/subscription?status=card-added#the-mau')
+  transaction(() => {
+    const first = !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=?').get(user)
+    db.prepare('INSERT OR IGNORE INTO refill_demo_wallet(user_id,card_id,token,selected) VALUES (?,?,?,?)')
+      .run(user, card, encrypted, Number(first))
+  })
+  return status('card-added')
 })
 app.post('/subscription', (req, res) => {
   const form = fields(req.body || {}, 'slug name phone interval policy address', 351)

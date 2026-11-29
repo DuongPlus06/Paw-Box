@@ -341,7 +341,15 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .refill-schedule { padding: 8px 10px; border-radius: 8px; background: #e8efe2; color: #244132; font-size: 13px; }
 .admin-refill h3 { margin-top: 8px; overflow-wrap: anywhere; }
 .admin-refill > p { margin-block: 4px; }
-#the-mau form { margin-top: 10px; }
+.demo-card-add form { margin-top: 10px; }
+.demo-card-add { margin-top: 12px; }
+.demo-card-add summary { cursor: pointer; color: var(--green); font-weight: 700; }
+.demo-presets, .demo-saved-card form { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.demo-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.demo-saved { margin-top: 15px; }
+.demo-saved-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 9px 0; }
+.demo-card-mask { letter-spacing: .04em; }
+.demo-wallet [role="alert"] { color: #a32c37; font-size: 13px; }
 .shipping-address { white-space: pre-wrap; overflow-wrap: anywhere; }
 .subscription-edit summary { cursor: pointer; color: var(--green); font-size: 13px; font-weight: 700; }
 .subscription-edit form { margin-top: 9px; }
