@@ -244,6 +244,28 @@ p { color: var(--muted); }
 .panel h2 { font-size: clamp(23px, 2.5vw, 32px); }
 .panel > p:not(.notice) { margin: 10px 0; }
 .shop-tabs, .admin-nav { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.admin-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 13px; }
+.admin-toolbar h2 { margin: 0; }
+.admin-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 15px; }
+.admin-filters .field { flex: 1 1 185px; }
+.admin-result-count { margin: 12px 0; font-size: 13px; }
+.admin-product-card { padding: 0; overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
+.admin-product-card > a { display: block; aspect-ratio: 2; overflow: hidden; }
+.admin-product-card img { height: 100%; object-fit: cover; }
+.admin-product-card > div { padding: 14px; display: flex; flex-direction: column; }
+.admin-sku { overflow-wrap: anywhere; font-size: 11px; }
+.admin-product-card dl { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0; gap: 8px; font-size: 12px; }
+.admin-product-card dt { color: var(--muted); }
+.admin-product-card dd { margin: 0; font-weight: 800; }
+.admin-card-actions { margin-top: auto; display: flex; justify-content: space-between; gap: 5px; align-items: center; flex-wrap: wrap; }
+.admin-status { display: inline-block; padding: 4px 7px; border-radius: 6px; background: #eeefe8; color: var(--ink); font-size: 11px; font-weight: 700; }
+.admin-status.received { background: #fbedd0; color: #684a1c; }
+.admin-status.confirmed { background: #dfeeda; color: #2f5436; }
+.admin-status.completed { background: #e4ecf7; color: #304e72; }
+.admin-order-heading { display: inline-flex; vertical-align: middle; width: calc(100% - 20px); align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.admin-order-heading small { display: block; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
+.admin-order-meta { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+.admin-editor { margin-top: 20px; }
 .chip { display: inline-flex; align-items: center; min-height: 42px; padding: 7px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 99px; color: var(--green); font-size: 13px; text-decoration: none; font-weight: 700; }
 .chip:hover { border-color: #8da087; }
 .chip.selected { background: var(--green); color: #fffdf5; border-color: var(--green); }

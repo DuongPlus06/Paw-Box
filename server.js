@@ -388,7 +388,13 @@ app.post('/admin/logout', (req, res) => {
   return res.redirect(303, '/admin/login')
 })
 const adminTabs = {
-  products: () => ui.adminProducts(allProducts()),
+  products: req => {
+    const filters = fields(req.query, 'q group', 100)
+    const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+    const products = allProducts().filter(p => (!filters.group || groupOf(p) === filters.group) &&
+      normalize(p.name + ' ' + p.slug).includes(normalize(filters.q)))
+    return ui.adminProducts(products, filters)
+  },
   guides: () => ui.adminGuides(allGuides()),
   orders: () => ui.adminOrders(db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
     db.prepare('SELECT * FROM messages ORDER BY id DESC').all()),
@@ -396,9 +402,18 @@ const adminTabs = {
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
 const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
-  ui.adminShell(tab, adminTabs[tab](), req.query.saved === '1', error), status)
+  ui.adminShell(tab, adminTabs[tab](req), req.query.saved === '1', error), status)
 app.get('/admin', guard, (_req, res) => res.redirect('/admin/products'))
 for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, (req, res) => admin(req, res, tab))
+const editProduct = (req, res, product, editing, error = '', status = 200) => page(req, res,
+  editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm', ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
+app.get('/admin/products/new', guard, (req, res) => editProduct(req, res, {}, false))
+app.get('/admin/guides/new', guard, (req, res) => page(req, res, 'Thêm bài viết',
+  ui.adminShell('guides', ui.adminNewGuide(), false, '')))
+app.get('/admin/products/edit/:slug', guard, (req, res) => {
+  const product = storedProduct(req.params.slug)
+  return product ? editProduct(req, res, product, true) : missing(req, res)
+})
 app.post('/admin/products', guard, (req, res) => {
   const b = req.body || {}
   const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
@@ -410,7 +425,8 @@ app.post('/admin/products', guard, (req, res) => {
     !Object.hasOwn(needs, p.need) || !validImage(p.image) || !p.description || !p.usage || !p.caution || price === null || stock === null ||
     !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
     related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
-    return admin(req, res, 'products', 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh nội bộ, mã liên quan và bốn cột cho mỗi món.', 400)
+    return editProduct(req, res, { ...p, price: b.price, stock: b.stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes' },
+      Boolean(storedProduct(p.slug)), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh nội bộ, mã liên quan và bốn cột cho mỗi món.', 400)
   }
   saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes', legacy: storedProduct(p.slug)?.legacy === true })
   return res.redirect(303, '/admin/products?saved=1')
