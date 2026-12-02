@@ -12,14 +12,14 @@ export const isRecurring = p => p?.active && p.stock > 0 && p.recurring === true
 const variant = { dog: 'chó', cat: 'mèo' }
 const slugSuffix = { dog: 'cho', cat: 'meo' }
 const packaging = {
-  starter: { file: 'starter', previous: '/images/food-starter.jpg' },
-  daily: { file: 'daily', previous: '/images/food-daily.jpg' },
-  treats: { file: 'treat', previous: '/images/food-treat.jpg' },
-  refill: { file: 'refill', previous: '/images/food-refill.jpg' },
-  combo: { file: 'combo', previous: { dog: '/images/meal-play.jpg', cat: '/images/cat-combo.jpg' } }
+  starter: { file: 'starter', previous: '/images/products/food/food-starter.jpg' },
+  daily: { file: 'daily', previous: '/images/products/food/food-daily.jpg' },
+  treats: { file: 'treat', previous: '/images/products/food/food-treat.jpg' },
+  refill: { file: 'refill', previous: '/images/products/food/food-refill.jpg' },
+  combo: { file: 'combo', previous: { dog: '/images/products/food/meal-play.jpg', cat: '/images/products/food/cat-combo.jpg' } }
 }
-const previousPackagingImage = (line, species) => '/images/' + packaging[line].file + '-' + species + '.jpg'
-const packagingImage = (line, species) => '/images/' + packaging[line].file + '-' + species + '-v2.jpg'
+const previousPackagingImage = (line, species) => '/images/products/food/' + packaging[line].file + '-' + species + '.jpg'
+const packagingImage = (line, species) => '/images/products/food/' + packaging[line].file + '-' + species + '-v2.jpg'
 const foodCaution = 'Đây là cấu hình minh họa. Đọc nhãn về độ tuổi, thành phần, khẩu phần và hạn dùng trước khi chọn sản phẩm thật.'
 const snackCaution = 'Đồ thưởng là phần bổ sung bên cạnh bữa ăn chính. Kiểm tra thành phần trên nhãn nếu bé có tiền sử nhạy cảm.'
 const foodItem = (label, amount, example) => [label, amount, example, 'Chọn và dùng theo hướng dẫn của nhà sản xuất trên bao bì.']
@@ -105,7 +105,7 @@ function makeRetailFood(type, species) {
     slug: (treat ? 'snack-le-' : 'hat-le-') + suffix,
     name: treat ? (species === 'dog' ? 'Bánh thưởng cho chó' : 'Snack thưởng cho mèo') : 'Hạt cho ' + animal + ' trưởng thành',
     species, kind: 'item', group: 'food', need: treat ? 'treats' : 'daily', stage: 'adult',
-    price: treat ? 45000 : 185000, stock: 26, image: '/images/retail-' + type + '-' + species + '.jpg',
+    price: treat ? 45000 : 185000, stock: 26, image: '/images/products/food/retail-' + type + '-' + species + '.jpg',
     badge: 'Mua lẻ', description,
     items: [foodItem(treat ? 'Gói đồ ăn thưởng' : 'Túi thức ăn hạt', treat ? '1 gói · 25 g' : '1 túi · 400 g', 'Xem nhãn sản phẩm.')],
     usage: 'Dành cho ' + animal + ' trưởng thành. ' + (treat ? 'Dùng làm phần thưởng.' : 'Chia khẩu phần theo hướng dẫn trên nhãn.'),
@@ -118,7 +118,7 @@ export const expandedProducts = [
   ...Object.keys(variant).flatMap(species => [makeRetailFood('kibble', species), makeRetailFood('treat', species)]),
   accessory({
     slug: 'luoc-chai-long-tu-don', name: 'Lược chải lông có nút gỡ', species: 'all', need: 'clean', price: 109000,
-    image: '/images/grooming-brush.jpg', badge: 'Chăm sóc lông',
+    image: '/images/products/supplies/grooming-brush.jpg', badge: 'Chăm sóc lông',
     description: 'Lược cán chắc tay với đầu chải rộng và nút đẩy giúp gỡ phần lông bám sau khi chải.',
     items: [['Lược chải lông', '1 chiếc · 17 cm', 'Thân nhựa ABS, chân kim thép không gỉ', 'Chải nhẹ theo chiều lông. Nhấn nút gỡ sau khi chải.']],
     usage: 'Xem độ dài đầu lược có phù hợp với lớp lông và kích thước của bé.',
@@ -127,7 +127,7 @@ export const expandedProducts = [
   }),
   accessory({
     slug: 'kem-cat-mong', name: 'Kềm cắt móng thú cưng', species: 'all', need: 'clean', price: 79000,
-    image: '/images/pet-nail-clippers.jpg', badge: 'Chăm sóc móng',
+    image: '/images/products/supplies/pet-nail-clippers.jpg', badge: 'Chăm sóc móng',
     description: 'Kềm nhỏ với lưỡi cong và quai cầm bọc mềm, dễ cầm trong lúc chăm sóc móng.',
     items: [['Kềm cắt móng', '1 chiếc · 12 cm', 'Lưỡi thép không gỉ, tay cầm bọc mềm', 'Dùng theo hướng dẫn kèm theo. Lau sạch và để khô trước khi cất.']],
     usage: 'Chọn cỡ kềm phù hợp với móng. Nếu chưa quen, nhờ người có kinh nghiệm hướng dẫn.',
@@ -135,7 +135,7 @@ export const expandedProducts = [
   }),
   accessory({
     slug: 'tui-ve-sinh-cuon', name: 'Túi vệ sinh dạng cuộn', species: 'all', need: 'clean', price: 49000,
-    image: '/images/waste-bag-refills.jpg', badge: 'Vệ sinh hằng ngày',
+    image: '/images/products/supplies/waste-bag-refills.jpg', badge: 'Vệ sinh hằng ngày',
     description: 'Ba cuộn túi nhỏ gọn, có đường xé từng túi để mang đi dạo hoặc dọn khu vệ sinh.',
     items: [['Túi vệ sinh', '3 cuộn · 15 túi/cuộn', 'Màng PE · cỡ túi 22 × 30 cm', 'Xé theo đường răng cưa, buộc kín sau khi dùng.']],
     usage: 'Có thể dùng riêng hoặc với hộp đựng cuộn có kích cỡ phù hợp.',
@@ -143,7 +143,7 @@ export const expandedProducts = [
   }),
   accessory({
     slug: 'binh-nuoc-di-dao', name: 'Bình nước dã ngoại', species: 'all', need: 'feeding', price: 139000,
-    image: '/images/travel-water-bottle.jpg', badge: 'Đi dạo & du lịch',
+    image: '/images/products/supplies/travel-water-bottle.jpg', badge: 'Đi dạo & du lịch',
     description: 'Bình 350 ml có máng uống gập gọn và dây đeo, thuận tiện chuẩn bị nước khi ra ngoài.',
     items: [['Bình nước có máng', '1 bình · 350 ml', 'Thân nhựa, máng silicone', 'Mở máng và rót nước vừa đủ. Xả nước thừa sau khi dùng.']],
     usage: 'Dùng với nước sạch ở nhiệt độ thường. Rửa bình và máng sau mỗi chuyến đi.',
@@ -155,26 +155,26 @@ export const expandedProducts = [
 export const newProducts = [
   ...Object.keys(food).flatMap(need => Object.keys(variant).map(species => makeFoodBox(need, species))),
   accessory({
-    slug: 'day-hemp-cho', name: 'Dây gặm sợi hemp', species: 'dog', need: 'play', price: 59000, image: '/images/hemp-toy.jpg',
+    slug: 'day-hemp-cho', name: 'Dây gặm sợi hemp', species: 'dog', need: 'play', price: 59000, image: '/images/products/supplies/hemp-toy.jpg',
     badge: 'Đồ chơi cho chó', description: 'Dây thắt nút để chơi kéo nhẹ và gặm dưới sự giám sát.',
     items: [['Dây gặm', '1 dây · 20 cm', 'Sợi hemp theo cấu hình mẫu', 'Chơi có giám sát và thay khi sợi tưa.']],
     usage: 'Chọn đồ chơi lớn hơn mức chó có thể nuốt.', caution: 'Cất dây sau khi chơi và bỏ món bị rách.', related: ['day-cotton']
   }),
   accessory({
-    slug: 'bong-cao-su-cho', name: 'Bóng cao su tự nhiên', species: 'dog', need: 'play', price: 69000, image: '/images/rubber-ball.jpg',
+    slug: 'bong-cao-su-cho', name: 'Bóng cao su tự nhiên', species: 'dog', need: 'play', price: 69000, image: '/images/products/supplies/rubber-ball.jpg',
     badge: 'Đồ chơi cho chó', description: 'Bóng màu cam đất dành cho trò ném và nhặt.',
     items: [['Bóng nhám', '1 quả · Ø 6,5 cm', 'Cao su tự nhiên theo cấu hình mẫu', 'Chọn kích thước phù hợp. Chơi có giám sát.']],
     usage: 'Dành cho chó có kích thước miệng phù hợp.', caution: 'Thay khi có vết nứt hoặc mất mảnh.'
   }),
   accessory({
-    slug: 'bo-choi-meo', name: 'Bộ tương tác & cào móng', species: 'cat', need: 'play', price: 99000, image: '/images/cat-play.jpg',
+    slug: 'bo-choi-meo', name: 'Bộ tương tác & cào móng', species: 'cat', need: 'play', price: 99000, image: '/images/products/supplies/cat-play.jpg',
     badge: 'Đồ chơi cho mèo', description: 'Cần tương tác, bìa cào móng và gói thảo mộc để dùng kèm theo hướng dẫn.',
     items: catPlayItems,
     usage: 'Dành cho mèo. Cho bé tiếp cận từng món và quan sát phản ứng.',
     caution: 'Cất dây và gói thảo mộc ngoài tầm với sau khi dùng.'
   }),
   accessory({
-    slug: 'bat-an-cham', name: 'Bát ăn chậm', species: 'all', need: 'feeding', price: 129000, image: '/images/slow-bowl.jpg',
+    slug: 'bat-an-cham', name: 'Bát ăn chậm', species: 'all', need: 'feeding', price: 129000, image: '/images/products/supplies/slow-bowl.jpg',
     badge: 'Dụng cụ ăn uống', description: 'Bát có rãnh chia thức ăn thành các khoảng nhỏ, giúp kéo dài thời gian ăn.',
     items: [['Bát có rãnh', '1 bát · Ø 18 cm', 'Gốm tráng men theo cấu hình mẫu', 'Chia thức ăn vào các rãnh và rửa sạch sau bữa.']],
     usage: 'Chọn độ sâu theo mõm và cách ăn của bé. Quan sát khi dùng lần đầu.',

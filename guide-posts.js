@@ -1,6 +1,6 @@
 export const guidePosts = [
   {
-    slug: 'nhung-ngay-dau', title: 'Đón bé về nhà cần chuẩn bị gì?', tag: 'Mới bắt đầu', image: '/images/guide-welcome.jpg',
+    slug: 'nhung-ngay-dau', title: 'Đón bé về nhà cần chuẩn bị gì?', tag: 'Mới bắt đầu', image: '/images/guides/guide-welcome.jpg',
     summary: 'Một kế hoạch từ lúc chuẩn bị phòng, đón bé về đến khi cả nhà hình thành nếp sinh hoạt chung.',
     content: `Bạn đã chuẩn bị bát ăn, đồ chơi và một chiếc đệm mới. Nhưng điều bé cần khi qua cửa thường đơn giản hơn: một chỗ để quan sát, một người biết chờ và ít thay đổi cùng lúc. Bạn có thể chuẩn bị những thứ đó trước khi mua thêm đồ.
 ## Chọn một góc làm điểm tựa
@@ -19,7 +19,7 @@ Một lịch ngắn có thể gồm giờ cho ăn, người thay nước và ai 
 Sau vài ngày, quay lại danh sách và đánh dấu thứ còn thiếu. Đồ dùng hợp với bé thường là thứ bạn dễ lấy, dễ vệ sinh và thật sự sử dụng hằng ngày.`
   },
   {
-    slug: 've-sinh-can-ho', title: 'Giữ góc của bé sạch và gọn', tag: 'Vệ sinh', image: '/images/guide-clean.jpg',
+    slug: 've-sinh-can-ho', title: 'Giữ góc của bé sạch và gọn', tag: 'Vệ sinh', image: '/images/guides/guide-clean.jpg',
     summary: 'Cách bố trí góc ăn, góc ngủ và bộ đồ vệ sinh để mỗi lần dọn nhà chỉ cần xử lý đúng chỗ.',
     content: `Bạn mới lau sàn xong thì bé đi qua với hai bàn chân ướt. Bát nước lại sát thảm và món đồ chơi bẩn nằm lẫn trong giỏ giặt. Thay vì cố giữ mọi góc luôn sạch, hãy xem đường đi của bé và đặt dụng cụ ngay nơi những việc đó thường xảy ra.
 ## Bố trí ba vị trí dễ dọn
@@ -36,7 +36,7 @@ Khi cần dùng chất vệ sinh, đọc nhãn để biết bề mặt phù hợ
 Một lịch tốt là lịch vừa với nhà bạn. Nếu một khu vực bẩn đi liên tục, thử dời bát, đổi tấm lót hoặc đặt thêm một chiếc khăn ngay cạnh đó. Thay đổi vị trí thường tiết kiệm công hơn tăng số lần dọn.`
   },
   {
-    slug: 'chon-do-choi', title: 'Chọn đồ chơi phù hợp cho bé', tag: 'Vui chơi', image: '/images/guide-play.jpg',
+    slug: 'chon-do-choi', title: 'Chọn đồ chơi phù hợp cho bé', tag: 'Vui chơi', image: '/images/guides/guide-play.jpg',
     summary: 'Bắt đầu từ cách bé thích chơi, rồi chọn kích thước và chất liệu bạn có thể kiểm tra sau mỗi buổi.',
     content: `Một con chó chạy theo mọi quả bóng nhưng bỏ qua đồ gặm. Một con mèo không để ý món đồ chơi đặt sẵn lại hào hứng khi chiếc cần di chuyển sát sàn. Trước khi mua một giỏ đầy đồ, hãy quan sát kiểu chơi giúp bé chủ động tham gia.
 ## Chọn theo hành vi bạn đã thấy
@@ -51,7 +51,7 @@ Chọn khoảng trống không có đồ dễ vỡ. Bắt đầu với một l�
 Thử để sẵn một món đuổi, một món tương tác và một món bé đã quen. Sau vài ngày, đổi vị trí hoặc đổi món thay vì mua mới ngay. Ghi nhớ món nào bé luôn chọn và món nào nhanh hỏng. Lần mua sau, bạn sẽ biết nên ưu tiên hình dáng, kích thước hay chất liệu nào.`
   },
   {
-    slug: 'doc-nhan-thuc-an-cho-meo', title: 'Đọc nhãn thức ăn cho chó mèo trước khi chọn mua', tag: 'Ăn uống', image: '/images/retail-kibble-cat.jpg',
+    slug: 'doc-nhan-thuc-an-cho-meo', title: 'Đọc nhãn thức ăn cho chó mèo trước khi chọn mua', tag: 'Ăn uống', image: '/images/products/food/retail-kibble-cat.jpg',
     summary: 'Từ tên sản phẩm đến bảng khẩu phần, đây là thứ tự đọc nhãn để so sánh hai gói thức ăn dễ hơn.',
     content: `Đứng trước hai túi hạt, chúng ta thường nhìn hình thú cưng, tên hương vị rồi mới lật mặt sau. Nếu hai túi cùng có chữ gà, yếu tố giúp bạn quyết định có thể nằm ở dòng đối tượng sử dụng hoặc cách tính khẩu phần. Thử đọc mỗi nhãn theo một thứ tự cố định để nhìn ra sự khác nhau.
 ## Kiểm tra đối tượng ở ngay đầu nhãn
@@ -69,7 +69,7 @@ Số gam ở mặt trước là lượng thức ăn trong bao bì. Bảng hướ
 Lần tới khi đặt mua, bạn có thể dùng các thông tin này để đối chiếu nhanh, nhất là khi trong nhà có nhiều bé hoặc nhiều phiên bản bao bì gần giống nhau.`
   },
   {
-    slug: 'bao-quan-hat-va-do-thuong', title: 'Bảo quản hạt và đồ thưởng sau khi mở túi', tag: 'Ăn uống', image: '/images/refill-dog-v2.jpg',
+    slug: 'bao-quan-hat-va-do-thuong', title: 'Bảo quản hạt và đồ thưởng sau khi mở túi', tag: 'Ăn uống', image: '/images/products/food/refill-dog-v2.jpg',
     summary: 'Sắp xếp góc cất thức ăn để dễ lấy đúng gói, nhận ra túi đã mở và giữ được thông tin trên nhãn.',
     content: `Một hôm bạn mở tủ và thấy hai túi trông giống hệt nhau. Một túi mới mua, một túi người trong nhà vừa mở, còn túi nhỏ cạnh đó đã mất nhãn. Chỉ vài thói quen khi mở gói cũng đủ để những lần cho ăn sau bớt nhầm lẫn.
 ## Giữ bao bì gốc ngay từ đầu
@@ -85,7 +85,7 @@ Với đồ ăn ướt hoặc loại có yêu cầu bảo quản riêng sau khi 
 Một mẩu giấy ghi ngày mở rất hữu ích nếu bạn sử dụng nhiều loại xen kẽ. Bạn cũng có thể ghi luôn người phụ trách kiểm tra tủ trước lần mua tới. Khi thấy vẫn còn túi chưa mở, bạn sẽ dễ chọn số lượng cần mua hơn và bớt để quên thức ăn ở sâu trong tủ.`
   },
   {
-    slug: 'chon-box-goi-le-hay-refill', title: 'Nên chọn hộp, gói bán lẻ hay refill?', tag: 'Ăn uống', image: '/images/combo-cat-v2.jpg',
+    slug: 'chon-box-goi-le-hay-refill', title: 'Nên chọn hộp, gói bán lẻ hay refill?', tag: 'Ăn uống', image: '/images/products/food/combo-cat-v2.jpg',
     summary: 'Chọn quy cách theo cách bé đang ăn và những món bạn có thể dùng hết trong nhà.',
     content: `Một hộp nhiều gói trông tiện, còn túi lớn cho cảm giác tiết kiệm. Nhưng lựa chọn tốt cho tuần này đôi khi chỉ là một gói nhỏ, nhất là khi bạn chưa biết bé có ăn loại đó hay không. Trước khi nhìn giá, hãy quyết định bạn đang muốn dùng thử, mua đủ cho một việc hoặc mua lại món đã quen.
 ## Mua gói lẻ khi còn điều muốn kiểm tra
@@ -100,7 +100,7 @@ Refill thích hợp khi sản phẩm đang dùng phù hợp với thói quen c�
 Trước khi đặt mua, kiểm tra túi đang mở và hạn dùng của những túi chưa mở. Nếu thường xuyên mua thừa, giảm số lượng ở lần tiếp theo. Nếu hay hết giữa tuần, ghi lại ngày mở để dự tính thời điểm cần bổ sung. Hai tuần ghi chép có thể hữu ích hơn đoán xem túi hiện tại còn dùng được bao nhiêu bữa.`
   },
   {
-    slug: 'tui-do-di-dao-cho-be', title: 'Chuẩn bị một túi đồ đi dạo cho bé', tag: 'Đi dạo', image: '/images/travel-water-bottle.jpg',
+    slug: 'tui-do-di-dao-cho-be', title: 'Chuẩn bị một túi đồ đi dạo cho bé', tag: 'Đi dạo', image: '/images/products/supplies/travel-water-bottle.jpg',
     summary: 'Bình nước, túi vệ sinh và khăn lau nên nằm ở đâu để bạn lấy được bằng một tay.',
     content: `Đi dạo đáng lẽ chỉ cần mang dây dắt và bước ra cửa. Thực tế, bạn dễ nhận ra mình quên túi vệ sinh đúng lúc đứng xa nhà nhất. Một túi đồ nhỏ cất ở một vị trí cố định giúp cả nhà dễ chia nhau việc đưa bé ra ngoài.
 ## Chuẩn bị ba món dùng thường xuyên

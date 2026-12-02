@@ -236,3 +236,18 @@ for (const form of document.querySelectorAll('form[data-add]')) {
     }
   })
 }
+
+for (const input of document.querySelectorAll('[data-image-upload]')) {
+  let previewURL
+  input.addEventListener('change', () => {
+    const file = input.files[0]
+    input.setCustomValidity(file && (file.size > 5 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) ? 'Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.' : '')
+    if (!input.checkValidity()) { input.reportValidity(); return }
+    const preview = input.closest('label').querySelector('[data-image-preview]')
+    if (!preview.dataset.original) preview.dataset.original = preview.getAttribute('src') || ''
+    if (previewURL) URL.revokeObjectURL(previewURL)
+    previewURL = file ? URL.createObjectURL(file) : ''
+    preview.src = previewURL || preview.dataset.original
+    preview.hidden = !preview.getAttribute('src')
+  })
+}

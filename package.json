@@ -12,6 +12,7 @@
   "dependencies": {
     "express": "^5.1.0",
     "google-auth-library": "^11.3.4",
+    "multer": "^2.5.0",
     "qrcode": "^1.5.4"
   }
 }

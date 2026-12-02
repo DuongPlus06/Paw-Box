@@ -1,3 +1,5 @@
+import multer from 'multer'
+import { imagePaths } from './image-paths.js'
 import express from 'express'
 import QRCode from 'qrcode'
 import { DatabaseSync } from 'node:sqlite'
@@ -13,6 +15,7 @@ import {
   catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
 } from './food-catalog.js'
 import * as ui from './views.js'
+import { photoCatalog } from './photo-catalog.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
@@ -62,9 +65,21 @@ transaction(() => {
     products.forEach(p => saveProduct({ ...p, active: true }))
     guides.forEach(g => saveGuide({ ...g, active: true }))
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('organized-images-1')").run().changes) {
+    for (const [table, key] of [['catalog','slug'], ['guides','slug'], ['orders','code']]) {
+      const update = db.prepare('UPDATE ' + table + ' SET document=? WHERE ' + key + '=?')
+      const migrate = value => {
+        if (typeof value === 'string') return imagePaths[value] || value
+        if (Array.isArray(value)) return value.map(migrate)
+        if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,migrate(v)]))
+        return value
+      }
+      for (const row of db.prepare('SELECT * FROM ' + table).all()) update.run(JSON.stringify(migrate(JSON.parse(row.document))), row[key])
+    }
+  }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-images-1')").run().changes) {
     const update = db.prepare("UPDATE guides SET document=json_set(document,'$.image',?) WHERE slug=? AND json_extract(document,'$.image')=?")
-    const previous = { 'nhung-ngay-dau': '/images/hero.jpg', 've-sinh-can-ho': '/images/clean.jpg', 'chon-do-choi': '/images/play.jpg' }
+    const previous = { 'nhung-ngay-dau': '/images/site/hero.jpg', 've-sinh-can-ho': '/images/products/supplies/clean.jpg', 'chon-do-choi': '/images/products/supplies/play.jpg' }
     for (const guide of guides) update.run(guide.image, guide.slug, previous[guide.slug])
   }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-posts-1')").run().changes) {
@@ -95,6 +110,10 @@ transaction(() => {
   }
   migrateFoodPackaging(db)
   migrateCatalogExpansion(db)
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('photo-catalog-1')").run().changes) {
+    const insert = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
+    for (const { stock, ...p } of photoCatalog) insert.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
+  }
   migrateAccounts(db)
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-schedule-1')").run().changes) {
     db.exec(`
@@ -134,6 +153,7 @@ const app = express()
 app.disable('x-powered-by')
 if (railway) app.set('trust proxy', 1)
 app.get('/health', (_req, res) => res.set('Cache-Control', 'no-store').type('text').send('ok'))
+app.use('/images/uploads', express.static(resolve(data, 'uploads'), { maxAge: '1h', setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff') }))
 app.use(express.static(resolve(root, 'public'), {
   maxAge: '1h',
   setHeaders(res, filename) {
@@ -189,7 +209,7 @@ const missing = (req, res) => page(req, res, 'Trang chưa tìm thấy', ui.notFo
 const str = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : ''
 const int = (value, max) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
 const validSlug = value => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
-const validImage = value => /^\/images\/[\w.-]+\.(jpg|png|webp)$/.test(value)
+const validImage = value => /^\/images\/(?:[a-z0-9-]+\/)*[\w-]+\.(jpg|png|webp)$/.test(value)
 const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
 
 app.get('/', (req, res) => {
@@ -471,6 +491,28 @@ app.post('/admin/logout', (req, res) => {
   res.clearCookie('paw_admin', { httpOnly: true, sameSite: 'strict', secure: req.secureCookie })
   return res.redirect(303, '/admin/login')
 })
+const receiveImage = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 25, fieldSize: 64000 } }).single('imageFile')
+const imageUpload = (req, res, next) => receiveImage(req, res, error => {
+  const file = req.file
+  if (error) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Không tải được ảnh. Chọn một ảnh JPG, PNG hoặc WebP tối đa 5 MB rồi thử lại.'), 400)
+  if (file) {
+    const b = file.buffer
+    const extension = b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255 ? 'jpg'
+      : b.length >= 8 && b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'png'
+      : b.length >= 12 && b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP' ? 'webp' : ''
+    if (!extension || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Chỉ nhận ảnh JPG, PNG hoặc WebP tối đa 5 MB.'), 400)
+    file.extension = extension
+  }
+  next()
+})
+const storeImage = (file, folder) => {
+  const directory = resolve(data, 'uploads', folder)
+  mkdirSync(directory, { recursive: true })
+  const filename = randomBytes(16).toString('hex') + '.' + file.extension
+  writeFileSync(resolve(directory, filename), file.buffer, { flag: 'wx' })
+  return '/images/uploads/' + folder + '/' + filename
+}
+
 const adminTabs = {
   products: req => {
     const filters = fields(req.query, 'q group', 100)
@@ -508,27 +550,34 @@ app.get('/admin/products/edit/:slug', guard, (req, res) => {
   const product = storedProduct(req.params.slug)
   return product ? editProduct(req, res, product, true) : missing(req, res)
 })
-app.post('/admin/products', guard, (req, res) => {
+app.post('/admin/products', guard, imageUpload, (req, res) => {
   const b = req.body || {}
   const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
+  p.image = storedProduct(p.slug)?.image || ''
   const price = int(b.price, 100000000), stock = int(b.stock, 100000)
   const items = str(b.items, 16000).split(/\r?\n/).map(line => line.split('|').map(part => part.trim())).filter(parts => parts.some(Boolean))
   const related = [...new Set(str(b.related, 2000).split(',').map(value => value.trim()).filter(Boolean))]
   if (!validSlug(p.slug) || !p.name || !['all','dog','cat'].includes(p.species) || !['box','item','refill'].includes(p.kind) ||
     !Object.hasOwn(catalogGroups, p.group) || !Object.hasOwn(foodStages, p.stage) || ((p.group === 'food' || p.need === 'combo') && !p.stage) ||
-    !Object.hasOwn(needs, p.need) || !validImage(p.image) || !p.description || !p.usage || !p.caution || price === null || stock === null ||
+    !Object.hasOwn(needs, p.need) || (!req.file && !validImage(p.image)) || !p.description || !p.usage || !p.caution || price === null || stock === null ||
     !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
     related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
     return editProduct(req, res, { ...p, price: b.price, stock: b.stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes' },
-      Boolean(storedProduct(p.slug)), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh nội bộ, mã liên quan và bốn cột cho mỗi món.', 400)
+      Boolean(storedProduct(p.slug)), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh JPG/PNG/WebP, mã liên quan và bốn cột cho mỗi món.', 400)
   }
-  saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes', legacy: storedProduct(p.slug)?.legacy === true })
+  if (req.file) p.image = storeImage(req.file, 'products/' + p.group)
+  const previous = storedProduct(p.slug)
+  saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes',
+    legacy: previous?.legacy === true, extraImage: previous?.extraImage })
   return res.redirect(303, '/admin/products?saved=1')
 })
-app.post('/admin/guides', guard, (req, res) => {
+app.post('/admin/guides', guard, imageUpload, (req, res) => {
   const b = req.body || {}
   const g = { ...fields(b, 'slug title tag image summary', 600), content: str(b.content, 16000) }
-  if (!validSlug(g.slug) || Object.values(g).some(value => !value) || !validImage(g.image)) return admin(req, res, 'guides', 'Kiểm tra nội dung bài viết và đường dẫn ảnh nội bộ.', 400)
+  const previous = db.prepare('SELECT document FROM guides WHERE slug=?').get(g.slug)
+  g.image = previous ? JSON.parse(previous.document).image : ''
+  if (!validSlug(g.slug) || Object.entries(g).some(([key,value]) => key !== 'image' && !value) || (!req.file && !validImage(g.image))) return admin(req, res, 'guides', 'Kiểm tra nội dung bài viết và ảnh JPG/PNG/WebP (bắt buộc khi thêm mới).', 400)
+  if (req.file) g.image = storeImage(req.file, 'guides')
   saveGuide({ ...g, active: b.active === 'yes' })
   return res.redirect(303, '/admin/guides?saved=1')
 })

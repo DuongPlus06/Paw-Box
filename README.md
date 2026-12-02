@@ -23,7 +23,7 @@ Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start
 ## Dùng bản trải nghiệm
 
 - Đặt hàng chỉ ghi nhận đơn và cập nhật tồn kho demo. Dùng thông tin nhận hàng mẫu khi thử. Phí giao hàng demo là 30.000 ₫ và miễn phí từ 350.000 ₫.
-- Quản trị viên có thể thêm, chỉnh sửa hoặc ẩn sản phẩm và bài viết, chỉnh giá và tồn kho, xem phản hồi và cập nhật trạng thái đơn. Ảnh sản phẩm đặt trong `public/images` và được tham chiếu bằng đường dẫn như `/images/starter.jpg`.
+- Quản trị viên có thể thêm, chỉnh sửa hoặc ẩn sản phẩm và bài viết, chỉnh giá và tồn kho, xem phản hồi và cập nhật trạng thái đơn. Ảnh sản phẩm đặt trong `public/images` và được tham chiếu bằng đường dẫn như `/images/products/food/starter.jpg`.
 - [Giao định kỳ](http://127.0.0.1:3000/subscription) lưu yêu cầu mỗi 2 hoặc 4 tuần cho hộp bữa ăn hoặc refill theo loài. Khách chỉnh địa chỉ, đổi chu kỳ hoặc hủy trong tài khoản. Quản trị viên xem yêu cầu trong mục Đăng ký định kỳ.
 - Khi nâng cấp từ danh mục cũ, SQLite thêm các sản phẩm mới một lần và ẩn bốn box chăm sóc cũ khỏi cửa hàng. Hướng dẫn QR cũ và lịch sử đơn vẫn truy cập được.
 - Mã QR tải được trên trang hướng dẫn của từng sản phẩm. Đặt `PUBLIC_URL` thành địa chỉ gốc mà thiết bị quét truy cập được trước khi tải mã để in hoặc chia sẻ. Khi thử qua mạng nội bộ, đặt thêm `HOST=0.0.0.0` và dùng địa chỉ IP nội bộ trong `PUBLIC_URL`. Mã tạo với cấu hình mặc định dẫn đến máy đang chạy website.
@@ -51,7 +51,7 @@ Trong **Tài khoản → Cài đặt tài khoản**, khách có thể sửa tên
 
 ## Ảnh giao diện
 
-`public/images/christmas-campaign.jpg` được tạo bằng ImageGen từ ảnh Meal & Play Combo Box. Prompt giữ nguyên hộp kraft và ba túi thức ăn, đặt trên nền xanh thông với cành thông, quả châu đỏ và ánh đèn vàng. Phần dưới ảnh để tối và thoáng để đặt nội dung banner.
+`public/images/banners/christmas-campaign.jpg` được tạo bằng ImageGen từ ảnh Meal & Play Combo Box. Prompt giữ nguyên hộp kraft và ba túi thức ăn, đặt trên nền xanh thông với cành thông, quả châu đỏ và ánh đèn vàng. Phần dưới ảnh để tối và thoáng để đặt nội dung banner.
 
 Ảnh trong [public/images](public/images) được tạo bằng ImageGen tích hợp và tối ưu sang JPEG. Bộ prompt dùng các mô tả sau.
 
@@ -67,3 +67,7 @@ Trong **Tài khoản → Cài đặt tài khoản**, khách có thể sửa tên
 | `{starter,daily,treat,refill,combo}-{dog,cat}.jpg` | Chỉnh ảnh sản phẩm bằng ImageGen. Giữ phối cảnh catalogue, ánh sáng mềm và vật liệu kraft. In dấu chân và chữ **PAW&BOX** trực tiếp trên hộp hoặc túi. Bản chó dùng mặt chó tai cụp trên nền xanh sage. Bản mèo dùng mặt mèo tai nhọn có ria trên nền cam đất. |
 | `{starter,daily,treat,refill,combo}-{dog,cat}-v2.jpg`, `retail-{kibble,treat}-{dog,cat}.jpg` | Dựa trên ảnh túi thức ăn bán lẻ do người dùng cung cấp. Bao bì Paw&Box dùng nhãn kem viền vàng, chân dung thú cưng, tên và khối lượng ngắn gọn. Bản chó xanh thông và bản mèo cam đất. Phối cảnh quầy gỗ, ánh sáng ấm và nền kệ mờ. |
 | `grooming-brush.jpg`, `pet-nail-clippers.jpg`, `waste-bag-refills.jpg`, `travel-water-bottle.jpg` | Ảnh chụp lược có nút gỡ, kềm móng, ba cuộn túi vệ sinh và bình nước có máng gập. Dùng nền sage hoặc kem và làm rõ chi tiết vật liệu. |
+
+Ảnh được phân loại trong `public/images`: `products/food` (đồ ăn), `products/supplies` (phụ kiện), `guides` (cẩm nang), `banners` và `site` (giao diện). Máy chủ tự chuyển các đường dẫn cũ trong SQLite khi khởi động.
+
+Trong admin, thêm/sửa sản phẩm hoặc bài viết bằng cách chọn ảnh JPG, PNG hay WebP tối đa 5 MB. Khi sửa, để trống để giữ ảnh cũ. Ảnh mới được đặt tên ngẫu nhiên và lưu tại `<PAWBOX_DATA>/uploads/products/<nhóm>` hoặc `<PAWBOX_DATA>/uploads/guides`, phục vụ qua `/images/uploads/`. Thư mục này nằm cùng vùng dữ liệu SQLite; khi sao lưu hoặc triển khai cần giữ cả thư mục dữ liệu trên Volume.
