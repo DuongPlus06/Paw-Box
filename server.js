@@ -114,6 +114,12 @@ transaction(() => {
     const insert = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
     for (const { stock, ...p } of photoCatalog) insert.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('photo-catalog-copy-2')").run().changes) {
+    const update = db.prepare('UPDATE catalog SET document=json_patch(document, ?) WHERE slug=?')
+    for (const { slug, name, species, description, items, caution } of photoCatalog) {
+      update.run(JSON.stringify({ name, species, description, items, caution }), slug)
+    }
+  }
   migrateAccounts(db)
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-schedule-1')").run().changes) {
     db.exec(`

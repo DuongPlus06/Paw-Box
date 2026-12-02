@@ -123,9 +123,9 @@ p { color: var(--muted); }
   text-decoration: none;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
-.category-card[href$="group=food"] { --category-image: url('/images/daily-dog-v2.jpg'); --category-color: #e5ecdc; }
-.category-card[href$="group=supplies"] { --category-image: url('/images/cat-play.jpg'); --category-color: #edeae0; }
-.category-card[href$="group=flexible"] { --category-image: url('/images/combo-dog-v2.jpg'); --category-color: #f1e5d6; }
+.category-card[href$="group=food"] { --category-image: url('/images/products/food/daily-dog-v2.jpg'); --category-color: #e5ecdc; }
+.category-card[href$="group=supplies"] { --category-image: url('/images/products/supplies/cat-play.jpg'); --category-color: #edeae0; }
+.category-card[href$="group=flexible"] { --category-image: url('/images/products/food/combo-dog-v2.jpg'); --category-color: #f1e5d6; }
 .category-card::before {
   content: '';
   grid-column: 1 / -1;
