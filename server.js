@@ -1,151 +1,35 @@
 import multer from 'multer'
-import { imagePaths } from './image-paths.js'
 import express from 'express'
 import QRCode from 'qrcode'
-import { DatabaseSync } from 'node:sqlite'
+import { openMongoStore } from './mongo-store.js'
+import { loadEnvFile } from 'node:process'
 import { createCipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { products, guides, needs } from './catalog.js'
-import { guidePosts } from './guide-posts.js'
+import { needs, catalogGroups, foodStages, groupOf, intervals, isRecurring } from './catalog.js'
 import { campaignPrice, christmas, christmasProduct, christmasStatus } from './campaigns.js'
-import { accountLoginURL, createAccounts, migrateAccounts } from './accounts.js'
-import {
-  catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
-} from './food-catalog.js'
+import { accountLoginURL, createAccounts } from './accounts.js'
 import * as ui from './views.js'
-import { photoCatalog } from './photo-catalog.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
 const data = resolve(process.env.PAWBOX_DATA || process.env.RAILWAY_VOLUME_MOUNT_PATH || resolve(root, 'data'))
+const envPath = resolve(data, '.env')
+if (existsSync(envPath)) loadEnvFile(envPath)
 const port = Number(process.env.PORT || (railway ? '8080' : '3000'))
 const host = process.env.HOST || (railway ? '0.0.0.0' : '127.0.0.1')
 const publicDomain = process.env.RAILWAY_PUBLIC_DOMAIN
 const publicUrl = process.env.PUBLIC_URL || (railway && publicDomain ? 'https://' + publicDomain : '')
 const publicOrigin = publicUrl ? new URL(publicUrl).origin : ''
 mkdirSync(data, { recursive: true })
-const db = new DatabaseSync(resolve(data, 'pawbox.sqlite'))
-db.exec(`
-  PRAGMA foreign_keys = ON;
-  PRAGMA journal_mode = WAL;
-  PRAGMA busy_timeout = 5000;
-  CREATE TABLE IF NOT EXISTS catalog (slug TEXT PRIMARY KEY, document TEXT NOT NULL, stock INTEGER NOT NULL CHECK(stock>=0));
-  CREATE TABLE IF NOT EXISTS guides (slug TEXT PRIMARY KEY, document TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS carts (sid TEXT NOT NULL, slug TEXT NOT NULL REFERENCES catalog(slug), quantity INTEGER NOT NULL, PRIMARY KEY(sid,slug));
-  CREATE TABLE IF NOT EXISTS orders (code TEXT PRIMARY KEY, sid TEXT NOT NULL, document TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'received', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-  CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, name TEXT, email TEXT, message TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
-  CREATE TABLE IF NOT EXISTS subscriptions (
-    code TEXT PRIMARY KEY, sid TEXT NOT NULL, slug TEXT NOT NULL REFERENCES catalog(slug),
-    name TEXT NOT NULL, email TEXT NOT NULL, interval_days INTEGER NOT NULL CHECK(interval_days IN (14,28)),
-    status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','cancelled')),
-    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE UNIQUE INDEX IF NOT EXISTS active_subscription ON subscriptions(sid,slug) WHERE status='requested';
-  CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY);
-`)
-const writeProduct = db.prepare('INSERT INTO catalog VALUES(?,?,?) ON CONFLICT(slug) DO UPDATE SET document=excluded.document,stock=excluded.stock')
-const writeGuide = db.prepare('INSERT INTO guides VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET document=excluded.document')
-const saveProduct = (p) => { const { stock, ...doc } = p; writeProduct.run(p.slug, JSON.stringify(doc), stock) }
-const saveGuide = g => writeGuide.run(g.slug, JSON.stringify(g))
-const transaction = fn => {
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const result = fn()
-    db.exec('COMMIT')
-    return result
-  } catch (error) {
-    db.exec('ROLLBACK')
-    throw error
-  }
-}
-transaction(() => {
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('seed-1')").run().changes) {
-    products.forEach(p => saveProduct({ ...p, active: true }))
-    guides.forEach(g => saveGuide({ ...g, active: true }))
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('organized-images-1')").run().changes) {
-    for (const [table, key] of [['catalog','slug'], ['guides','slug'], ['orders','code']]) {
-      const update = db.prepare('UPDATE ' + table + ' SET document=? WHERE ' + key + '=?')
-      const migrate = value => {
-        if (typeof value === 'string') return imagePaths[value] || value
-        if (Array.isArray(value)) return value.map(migrate)
-        if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,migrate(v)]))
-        return value
-      }
-      for (const row of db.prepare('SELECT * FROM ' + table).all()) update.run(JSON.stringify(migrate(JSON.parse(row.document))), row[key])
-    }
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-images-1')").run().changes) {
-    const update = db.prepare("UPDATE guides SET document=json_set(document,'$.image',?) WHERE slug=? AND json_extract(document,'$.image')=?")
-    const previous = { 'nhung-ngay-dau': '/images/site/hero.jpg', 've-sinh-can-ho': '/images/products/supplies/clean.jpg', 'chon-do-choi': '/images/products/supplies/play.jpg' }
-    for (const guide of guides) update.run(guide.image, guide.slug, previous[guide.slug])
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-posts-1')").run().changes) {
-    const insert = db.prepare('INSERT OR IGNORE INTO guides VALUES (?,?)')
-    const find = db.prepare('SELECT document FROM guides WHERE slug=?')
-    const original = new Map(guides.map(guide => [guide.slug, guide]))
-    for (const post of guidePosts) {
-      const previous = original.get(post.slug)
-      if (!previous) {
-        insert.run(post.slug, JSON.stringify({ ...post, active: true }))
-        continue
-      }
-      const row = find.get(post.slug)
-      if (!row) continue
-      const guide = JSON.parse(row.document)
-      if (guide.content === previous.content) {
-        guide.content = post.content
-        if (guide.summary === previous.summary) guide.summary = post.summary
-        saveGuide(guide)
-      }
-    }
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('food-catalog-1')").run().changes) {
-    const add = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
-    for (const { stock, ...p } of newProducts) add.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
-    const archive = db.prepare("UPDATE catalog SET document=json_set(document,'$.active',json('false'),'$.legacy',json('true')) WHERE slug=?")
-    for (const slug of legacyBoxes) archive.run(slug)
-  }
-  migrateFoodPackaging(db)
-  migrateCatalogExpansion(db)
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('photo-catalog-1')").run().changes) {
-    const insert = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
-    for (const { stock, ...p } of photoCatalog) insert.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('photo-catalog-copy-2')").run().changes) {
-    const update = db.prepare('UPDATE catalog SET document=json_patch(document, ?) WHERE slug=?')
-    for (const { slug, name, species, description, items, caution } of photoCatalog) {
-      update.run(JSON.stringify({ name, species, description, items, caution }), slug)
-    }
-  }
-  migrateAccounts(db)
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-schedule-1')").run().changes) {
-    db.exec(`
-      ALTER TABLE subscriptions ADD COLUMN phone TEXT NOT NULL DEFAULT '';
-      ALTER TABLE subscriptions ADD COLUMN next_at INTEGER;
-      UPDATE subscriptions SET next_at=(unixepoch(created) + interval_days * 86400) * 1000;
-    `)
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-demo-wallet-1')").run().changes) {
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS refill_demo_cards (user_id INTEGER PRIMARY KEY REFERENCES accounts(id), token TEXT NOT NULL);
-      CREATE TABLE refill_demo_wallet (
-        user_id INTEGER NOT NULL REFERENCES accounts(id), card_id TEXT NOT NULL, token TEXT NOT NULL,
-        selected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id,card_id)
-      );
-      CREATE UNIQUE INDEX refill_demo_wallet_selected ON refill_demo_wallet(user_id) WHERE selected=1;
-      INSERT INTO refill_demo_wallet(user_id,card_id,token,selected)
-        SELECT user_id,'visa',token,1 FROM refill_demo_cards;
-      DROP TABLE refill_demo_cards;
-    `)
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('payment-methods-1')").run().changes) {
-    db.exec("ALTER TABLE subscriptions ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cod'; ALTER TABLE subscriptions ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'pending';")
-  }
+const db = await openMongoStore({ uri: process.env.MONGODB_URI, database: process.env.MONGODB_DB || 'pawbox' }).catch(error => {
+  console.error('MongoDB startup failed:', error.name, error.code ?? '')
+  process.exit(1)
 })
-
+const { transaction } = db
+const saveProduct = ({ stock, ...document }) => db.update('catalog', { slug: document.slug }, { $set: { stock, document } }, { upsert: true })
+const saveGuide = document => db.update('guides', { slug: document.slug }, { $set: { document } }, { upsert: true })
 const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
@@ -166,7 +50,7 @@ app.use(express.static(resolve(root, 'public'), {
     if (filename.endsWith('.css')) res.setHeader('Cache-Control', 'no-cache')
   }
 }))
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' })
   const origin = req.get('origin')
   if (req.method === 'POST' && (req.get('sec-fetch-site') === 'cross-site' ||
@@ -179,166 +63,178 @@ app.use((req, res, next) => {
   req.secureCookie = Boolean(secure)
   if (req.sid !== cookies.paw_cart) res.cookie('paw_cart', req.sid, { httpOnly: true, sameSite: 'lax', secure, maxAge: 30 * 86400000 })
   req.adminToken = cookies.paw_admin || ''
-  accounts.identify(req, cookies)
+  await accounts.identify(req, cookies)
   next()
 })
 app.use(express.urlencoded({ extended: false, limit: '64kb' }))
 
-const fromRow = row => ({ ...JSON.parse(row.document), ...('stock' in row ? { stock: row.stock } : {}) })
-const allProducts = () => db.prepare('SELECT * FROM catalog ORDER BY rowid').all().map(fromRow)
-const allGuides = () => db.prepare('SELECT * FROM guides ORDER BY rowid').all().map(fromRow)
-const list = (now = Date.now()) => allProducts().filter(p => p.active).map(p => campaignPrice(p, now))
-const articles = () => allGuides().filter(g => g.active).reverse()
-const storedProduct = slug => {
-  const row = db.prepare('SELECT * FROM catalog WHERE slug=?').get(slug)
+const fromRow = row => ({ ...row.document, ...('stock' in row ? { stock: row.stock } : {}) })
+const allProducts = async () => (await db.all('catalog')).map(fromRow)
+const allGuides = async () => (await db.all('guides')).map(fromRow)
+const list = async (now = Date.now()) => (await allProducts()).filter(p => p.active).map(p => campaignPrice(p, now))
+const articles = async () => (await allGuides()).filter(g => g.active).reverse()
+const storedProduct = async slug => {
+  const row = await db.find('catalog', { slug })
   return row && fromRow(row)
 }
-const product = slug => {
-  const p = storedProduct(slug)
+const product = async slug => {
+  const p = await storedProduct(slug)
   return p?.active ? campaignPrice(p) : undefined
 }
-const guidedProduct = slug => {
-  const p = storedProduct(slug)
+const guidedProduct = async slug => {
+  const p = await storedProduct(slug)
   return p?.active || p?.legacy ? p : undefined
 }
-const getCart = (id, now = Date.now()) => db.prepare('SELECT p.*,c.quantity FROM carts c JOIN catalog p USING(slug) WHERE sid=? ORDER BY c.rowid').all(id)
-  .map(row => ({ ...campaignPrice(fromRow(row), now), quantity: row.quantity }))
-const count = id => db.prepare('SELECT COALESCE(SUM(quantity),0) AS n FROM carts WHERE sid=?').get(id).n
+const getCart = async (sid, now = Date.now()) => {
+  const cart = await db.all('carts', { sid })
+  const rows = await db.all('catalog', { slug: { $in: cart.map(item => item.slug) } })
+  const bySlug = new Map(rows.map(row => [row.slug, row]))
+  return cart.filter(item => bySlug.has(item.slug)).map(({ slug, quantity }) => ({
+    ...campaignPrice(fromRow(bySlug.get(slug)), now), quantity
+  }))
+}
+const count = async sid => (await db.all('carts', { sid })).reduce((sum, item) => sum + item.quantity, 0)
 const totals = cart => {
   const subtotal = cart.reduce((sum, p) => sum + p.price * p.quantity, 0)
   const shipping = subtotal === 0 || subtotal >= 350000 ? 0 : 30000
   return { subtotal, shipping, total: subtotal + shipping }
 }
 const available = p => p.active && p.quantity <= p.stock
-const page = (req, res, title, main, status = 200) => res.status(status).send(ui.layout(title, main, req.path, count(req.sid), req.user))
-const missing = (req, res) => page(req, res, 'Trang chưa tìm thấy', ui.notFound(), 404)
+const page = async (req, res, title, main, status = 200) => res.status(status).send(ui.layout(title, main, req.path, await count(req.sid), req.user))
+const missing = async (req, res) => page(req, res, 'Trang chưa tìm thấy', ui.notFound(), 404)
 const str = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : ''
 const int = (value, max) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
 const validSlug = value => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
 const validImage = value => /^\/images\/(?:[a-z0-9-]+\/)*[\w-]+\.(jpg|png|webp)$/.test(value)
 const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
 
-app.get('/', (req, res) => {
+app.get('/', async (req, res) => {
   const now = Date.now()
-  const catalog = list(now)
+  const catalog = (await list(now))
   const featured = catalog.filter(p => (p.kind === 'box' && groupOf(p) === 'food') || (p.kind === 'refill' && p.stage))
   const retail = catalog.filter(p => p.kind === 'item' && groupOf(p) === 'food')
-  return page(req, res, '', ui.home(featured, retail, articles().slice(0, 3),
+  return page(req, res, '', ui.home(featured, retail, (await articles()).slice(0, 3),
     christmasStatus(now) !== 'ended' && catalog.some(christmasProduct) ? christmasStatus(now) : ''))
 })
-app.get(christmas.path, (req, res) => {
+app.get(christmas.path, async (req, res) => {
   const now = Date.now()
-  return page(req, res, 'Giáng sinh Paw&Box', ui.christmasPage(list(now).filter(christmasProduct), christmasStatus(now)))
+  return page(req, res, 'Giáng sinh Paw&Box', ui.christmasPage((await list(now)).filter(christmasProduct), christmasStatus(now)))
 })
-app.get('/shop', (req, res) => {
+app.get('/shop', async (req, res) => {
   const f = fields(req.query, 'group species kind need price q', 80)
   const norm = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
-  const options = list().filter(p =>
+  const options = (await list()).filter(p =>
     (!f.group || groupOf(p) === f.group) && (!f.species || p.species === f.species || p.species === 'all') && (!f.kind || p.kind === f.kind) &&
     (!f.need || p.need === f.need) && (!f.price || (f.price === 'under' ? p.price < 150000 : p.price >= 150000)) &&
     (!f.q || norm(p.name + ' ' + p.description).includes(norm(f.q))))
   return page(req, res, 'Cửa hàng', ui.shop(options, f))
 })
-const related = p => p.related.map(product).filter(Boolean)
-app.get('/shop/:slug', (req, res) => {
-  const p = product(req.params.slug)
-  if (!p && guidedProduct(req.params.slug)?.legacy) return res.redirect('/product-guide/' + req.params.slug)
-  return p ? page(req, res, p.name, ui.product(p, related(p))) : missing(req, res)
+const related = async p => (await Promise.all(p.related.map(product))).filter(Boolean)
+app.get('/shop/:slug', async (req, res) => {
+  const p = (await product(req.params.slug))
+  if (!p && (await guidedProduct(req.params.slug))?.legacy) return res.redirect('/product-guide/' + req.params.slug)
+  return p ? page(req, res, p.name, ui.product(p, (await related(p)))) : missing(req, res)
 })
-app.get('/starter-box', (req, res) => page(req, res, 'Starter Food Box', ui.campaign(list().filter(p => p.kind === 'box' && p.need === 'starter' && groupOf(p) === 'food'))))
-app.get('/find-your-box', (req, res) => {
+app.get('/starter-box', async (req, res) => page(req, res, 'Starter Food Box', ui.campaign((await list()).filter(p => p.kind === 'box' && p.need === 'starter' && groupOf(p) === 'food'))))
+app.get('/find-your-box', async (req, res) => {
   const profile = fields(req.query, 'species age size need sensitivity')
   const valid = Object.entries(profile).every(([key, value]) => Object.hasOwn(ui.profileOptions[key], value))
   const stage = profile.age === 'young' ? 'young' : 'adult'
   const suitable = p => p.kind === 'box' && p.stock > 0 && [profile.species, 'all'].includes(p.species) &&
     (!p.stage || (p.stage === stage && profile.sensitivity === 'no')) &&
     !(p.need === 'combo' && profile.size === 'small')
-  const options = valid ? list().filter(suitable) : []
+  const options = valid ? (await list()).filter(suitable) : []
   const backup = { starter: 'daily', daily: 'starter', combo: 'daily' }
   const match = options.find(p => p.need === profile.need) || options.find(p => p.need === backup[profile.need])
   return page(req, res, 'Tìm box phù hợp', ui.find(profile, valid, match))
 })
-app.get('/guides', (req, res) => page(req, res, 'Cẩm nang', ui.guidesPage(articles())))
-app.get('/guides/:slug', (req, res) => {
-  const published = articles()
+app.get('/guides', async (req, res) => page(req, res, 'Cẩm nang', ui.guidesPage((await articles()))))
+app.get('/guides/:slug', async (req, res) => {
+  const published = (await articles())
   const guide = published.find(g => g.slug === req.params.slug)
   if (!guide) return missing(req, res)
   const others = published.filter(g => g.slug !== guide.slug)
   const related = [...others.filter(g => g.tag === guide.tag), ...others.filter(g => g.tag !== guide.tag)].slice(0, 3)
   return page(req, res, guide.title, ui.article(guide, related))
 })
-app.get('/product-guide/:slug', (req, res) => {
-  const p = guidedProduct(req.params.slug)
-  return p ? page(req, res, 'Hướng dẫn ' + p.name, ui.productGuide(p, related(p))) : missing(req, res)
+app.get('/product-guide/:slug', async (req, res) => {
+  const p = (await guidedProduct(req.params.slug))
+  return p ? page(req, res, 'Hướng dẫn ' + p.name, ui.productGuide(p, (await related(p)))) : missing(req, res)
 })
 app.get('/qr/:slug', async (req, res) => {
-  const p = guidedProduct(req.params.slug)
+  const p = (await guidedProduct(req.params.slug))
   if (!p) return missing(req, res)
   const base = publicOrigin || (host === '127.0.0.1' ? 'http://127.0.0.1:' + port : req.protocol + '://' + req.get('host'))
   const url = new URL('/product-guide/' + p.slug, base)
   return res.type('png').send(await QRCode.toBuffer(url.href, { width: 280, margin: 2 }))
 })
-app.get('/about', (req, res) => page(req, res, 'Về Paw&Box', ui.about(req.query.sent === '1')))
-app.post('/contact', (req, res) => {
+app.get('/about', async (req, res) => page(req, res, 'Về Paw&Box', ui.about(req.query.sent === '1')))
+app.post('/contact', async (req, res) => {
   const form = fields(req.body || {}, 'name email message', 3000)
   if (!form.name || form.name.length > 120 || form.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || !form.message) {
     return page(req, res, 'Liên hệ', ui.about(false, 'Hãy nhập tên, email hợp lệ và nội dung.', form), 400)
   }
-  db.prepare('INSERT INTO messages(name,email,message) VALUES (?,?,?)').run(form.name, form.email, form.message)
+  await db.insert('messages', { ...form, created: new Date() })
   return res.redirect(303, '/about?sent=1#lien-he')
 })
-app.get('/policies', (req, res) => page(req, res, 'Chính sách', ui.policies()))
+app.get('/policies', async (req, res) => page(req, res, 'Chính sách', ui.policies()))
 
-const wallet = req => req.user ? db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []
-const payment = (req, body) => {
+const wallet = async req => req.user ? db.all('refill_demo_wallet', { user_id: req.user.id }) : []
+const payment = async (req, body) => {
   const method = str(body?.payment_method) || 'cod'
   const card = str(body?.payment_card)
   if (method === 'cod') return { payment_method: 'cod', payment_status: 'pending' }
   if (method !== 'card' || !Object.hasOwn(ui.demoCardTypes, card)) return null
-  if (req.user && !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=? AND card_id=?').get(req.user.id, card)) return null
+  if (req.user && !await db.find('refill_demo_wallet', { user_id: req.user.id, card_id: card })) return null
   return { payment_method: 'card', payment_status: 'pending', card_label: ui.demoCardTypes[card].label }
 }
-const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name,
-    json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
-    WHERE s.user_id=? OR (s.user_id IS NULL AND s.sid=?) ORDER BY s.created DESC, s.rowid DESC`)
-const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
-const latestOrder = id => {
-  const row = db.prepare('SELECT document FROM orders WHERE user_id=? ORDER BY rowid DESC LIMIT 1').get(id)
-  return row ? JSON.parse(row.document) : {}
+const owned = (user_id, sid) => ({ $or: [...(user_id == null ? [] : [{ user_id }]), { user_id: null, sid }] })
+const newest = { created: -1, sequence: -1, _id: -1 }
+const subscriptions = async filter => {
+  const rows = await db.all('subscriptions', filter, newest)
+  const catalog = await db.all('catalog', { slug: { $in: rows.map(row => row.slug) } })
+  const bySlug = new Map(catalog.map(row => [row.slug, row.document]))
+  return rows.filter(row => bySlug.has(row.slug)).map(row => ({
+    ...row, product_name: bySlug.get(row.slug).name, species: bySlug.get(row.slug).species
+  }))
 }
-const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
-  ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
-    req.user, accountLoginURL(subscriptionPath(form.slug || '')),
-    wallet(req)), status)
-app.get('/subscription', (req, res) => {
-  const previous = req.user && latestOrder(req.user.id)
+const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
+const latestOrder = async user_id => (await db.find('orders', { user_id }, newest))?.document ?? {}
+const renderSubscriptions = async (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
+  ui.subscriptions((await list()).filter(isRecurring), await subscriptions(owned(req.user?.id, req.sid)), form, req.query.status, error,
+    req.user, accountLoginURL(subscriptionPath(form.slug || '')), await wallet(req)), status)
+app.get('/subscription', async (req, res) => {
+  const previous = req.user && (await latestOrder(req.user.id))
   return renderSubscriptions(req, res, { name: req.user?.name, phone: previous?.phone, address: previous?.address, slug: str(req.query.product, 80) })
 })
 const validRefillPhone = phone => /^(?:\+84|0)\d{9}$/.test(phone.replace(/[ .-]/g, ''))
 const refillDayMs = 86400000
-app.post('/subscription/demo-card', (req, res) => {
+app.post('/subscription/demo-card', async (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
   const card = str(req.body?.card, 40)
   const user = req.user.id
   if (!Object.hasOwn(ui.demoCardTypes, card)) return res.sendStatus(400)
-  const find = db.prepare('SELECT selected FROM refill_demo_wallet WHERE user_id=? AND card_id=?')
-  const status = result => req.get('accept') === 'application/json'
-    ? res.json({ cards: wallet(req) }) : res.redirect(303, '/account/settings?saved=' + result + '#the-mau')
+  const filter = { user_id: user, card_id: card }
+  const status = async result => req.get('accept') === 'application/json'
+    ? res.json({ cards: (await wallet(req)) }) : res.redirect(303, '/account/settings?saved=' + result + '#the-mau')
   if (req.body?.action === 'select') {
-    const selected = transaction(() => {
-      if (!find.get(user, card)) return false
-      db.prepare('UPDATE refill_demo_wallet SET selected=0 WHERE user_id=? AND selected=1').run(user)
-      db.prepare('UPDATE refill_demo_wallet SET selected=1 WHERE user_id=? AND card_id=?').run(user, card)
+    const selected = await transaction(async () => {
+      if (!await db.find('refill_demo_wallet', filter)) return false
+      await db.updateMany('refill_demo_wallet', { user_id: user, selected: 1 }, { $set: { selected: 0 } })
+      await db.update('refill_demo_wallet', filter, { $set: { selected: 1 } })
       return true
     })
     return selected ? status('card-selected') : missing(req, res)
   }
   if (req.body?.action === 'remove') {
-    transaction(() => {
-      const saved = find.get(user, card)
+    await transaction(async () => {
+      const saved = await db.find('refill_demo_wallet', filter)
       if (!saved) return
-      db.prepare('DELETE FROM refill_demo_wallet WHERE user_id=? AND card_id=?').run(user, card)
-      if (saved.selected) db.prepare('UPDATE refill_demo_wallet SET selected=1 WHERE rowid=(SELECT MIN(rowid) FROM refill_demo_wallet WHERE user_id=?)').run(user)
+      await db.remove('refill_demo_wallet', filter)
+      if (saved.selected) {
+        const first = await db.find('refill_demo_wallet', { user_id: user }, { sequence: 1, _id: 1 })
+        if (first) await db.update('refill_demo_wallet', { _id: first._id }, { $set: { selected: 1 } })
+      }
     })
     return status('card-removed')
   }
@@ -351,121 +247,119 @@ app.post('/subscription/demo-card', (req, res) => {
   cipher.setAAD(Buffer.from(String(req.user.id)))
   const token = Buffer.concat([cipher.update(randomBytes(32)), cipher.final()])
   const encrypted = Buffer.concat([iv, cipher.getAuthTag(), token]).toString('base64url')
-  transaction(() => {
-    const first = !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=?').get(user)
-    db.prepare('INSERT OR IGNORE INTO refill_demo_wallet(user_id,card_id,token,selected) VALUES (?,?,?,?)')
-      .run(user, card, encrypted, Number(first))
+  await transaction(async () => {
+    const first = !await db.find('refill_demo_wallet', { user_id: user })
+    await db.update('refill_demo_wallet', filter, { $setOnInsert: { ...filter, token: encrypted, selected: Number(first), sequence: Date.now() } }, { upsert: true })
   })
   return status('card-added')
 })
-app.post('/subscription', (req, res) => {
+app.post('/subscription', async (req, res) => {
   const form = fields(req.body || {}, 'slug name phone interval policy address', 351)
   if (!req.user) return res.redirect(303, accountLoginURL(subscriptionPath(form.slug)))
-  const pay = payment(req, req.body)
+  const pay = (await payment(req, req.body))
   if (!pay) return renderSubscriptions(req, res, form, 'Hãy chọn phương thức thanh toán và thẻ hợp lệ.', 400)
   if (!form.name || form.name.length > 120 || form.phone.length > 20 || !validRefillPhone(form.phone) || !form.address || form.address.length > 350 ||
     !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
     return renderSubscriptions(req, res, form, 'Hãy kiểm tra tên, số điện thoại, địa chỉ giao, chu kỳ và xác nhận điều kiện đăng ký.', 400)
   }
-  const result = transaction(() => {
-    if (!isRecurring(product(form.slug))) return 'Chọn một sản phẩm đang có tùy chọn giao định kỳ.'
-    const existing = db.prepare("SELECT code FROM subscriptions WHERE user_id=? AND slug=? AND status='requested'").get(req.user.id, form.slug)
+  const result = await transaction(async () => {
+    if (!isRecurring((await product(form.slug)))) return 'Chọn một sản phẩm đang có tùy chọn giao định kỳ.'
+    const existing = await db.find('subscriptions', { user_id: req.user.id, slug: form.slug, status: 'requested' })
     if (existing) return 'Bạn đã có một đăng ký cho sản phẩm này. Hãy xem danh sách bên dưới để quản lý.'
     const code = 'SUB-' + randomBytes(6).toString('hex').toUpperCase()
     const interval = Number(form.interval)
-    db.prepare("INSERT INTO subscriptions(code,sid,slug,name,email,interval_days,user_id,address,phone,next_at) VALUES (?,?,?,?,'',?,?,?,?,?)")
-      .run(code, req.sid, form.slug, form.name, interval, req.user.id, form.address, form.phone, Date.now() + interval * refillDayMs)
-    db.prepare('UPDATE subscriptions SET payment_method=?,payment_status=? WHERE code=?').run(pay.payment_method, pay.payment_status, code)
+    await db.insert('subscriptions', { code, sid: req.sid, slug: form.slug, name: form.name, email: '',
+      interval_days: interval, user_id: req.user.id, address: form.address, phone: form.phone,
+      next_at: Date.now() + interval * refillDayMs, status: 'requested', created: new Date().toISOString(), ...pay })
     return ''
   })
   if (result) return renderSubscriptions(req, res, form, result, 400)
   return res.redirect(303, '/subscription?status=created#dang-ky-cua-ban')
 })
-app.post('/subscription/cancel', (req, res) => {
+app.post('/subscription/cancel', async (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
-  const updated = db.prepare("UPDATE subscriptions SET status='cancelled' WHERE code=? AND user_id=? AND status='requested'")
-    .run(str(req.body?.code), req.user.id)
-  if (!updated.changes) return missing(req, res)
+  const updated = await db.update('subscriptions', { code: str(req.body?.code), user_id: req.user.id, status: 'requested' }, { $set: { status: 'cancelled' } })
+  if (!updated.matchedCount) return missing(req, res)
   return res.redirect(303, '/subscription?status=cancelled#dang-ky-cua-ban')
 })
-app.post('/subscription/edit', (req, res) => {
+app.post('/subscription/edit', async (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
   const { code, address, interval, phone } = fields(req.body || {}, 'code address interval phone', 351)
   if (!address || address.length > 350 || !Object.hasOwn(intervals, interval) || phone.length > 20 || !validRefillPhone(phone)) {
     return renderSubscriptions(req, res, {}, 'Kiểm tra số điện thoại, địa chỉ giao và chu kỳ.', 400)
   }
   const days = Number(interval)
-  const updated = db.prepare(`UPDATE subscriptions SET address=?,phone=?,
-    next_at=CASE WHEN interval_days<>? OR next_at IS NULL THEN ? ELSE next_at END,interval_days=?
-    WHERE code=? AND user_id=? AND status='requested'`).run(address, phone, days, Date.now() + days * refillDayMs, days, code, req.user.id)
-  if (!updated.changes) return missing(req, res)
+  const updated = await db.update('subscriptions', { code, user_id: req.user.id, status: 'requested' }, [
+    { $set: { address: { $literal: address }, phone: { $literal: phone }, interval_days: days,
+      next_at: { $cond: [{ $or: [{ $ne: ['$interval_days', days] }, { $eq: [{ $ifNull: ['$next_at', null] }, null] }] }, Date.now() + days * refillDayMs, '$next_at'] } } }
+  ])
+  if (!updated.matchedCount) return missing(req, res)
   return res.redirect(303, '/subscription?status=updated#dang-ky-cua-ban')
 })
 
-app.get('/cart', (req, res) => {
-  const cart = getCart(req.sid)
+app.get('/cart', async (req, res) => {
+  const cart = (await getCart(req.sid))
   return page(req, res, 'Giỏ hàng', ui.cart(cart, totals(cart)))
 })
-app.post('/cart', (req, res) => {
+app.post('/cart', async (req, res) => {
   const { slug, action } = fields(req.body || {}, 'slug action')
   const quantity = int(req.body?.quantity, 99)
   let p
-  const error = transaction(() => {
-    p = product(slug)
-    const previous = db.prepare('SELECT quantity FROM carts WHERE sid=? AND slug=?').get(req.sid, slug)
+  const error = await transaction(async () => {
+    p = (await product(slug))
+    const previous = await db.find('carts', { sid: req.sid, slug })
     const next = action === 'add' ? (previous?.quantity || 0) + quantity : quantity
     if (!['add','set','remove'].includes(action)) return 'Thao tác chưa hợp lệ.'
     if (action === 'remove' || (action === 'set' && quantity === 0)) {
-      db.prepare('DELETE FROM carts WHERE sid=? AND slug=?').run(req.sid, slug)
+      await db.remove('carts', { sid: req.sid, slug })
     } else if (quantity === null || quantity < 1 || !p || next > p.stock || next > 99) {
       return 'Số lượng vượt quá tồn kho hoặc sản phẩm đã ngừng bán.'
     } else {
-      db.prepare('INSERT INTO carts VALUES (?,?,?) ON CONFLICT(sid,slug) DO UPDATE SET quantity=excluded.quantity').run(req.sid, slug, next)
+      await db.update('carts', { sid: req.sid, slug }, { $set: { quantity: next }, $setOnInsert: { sequence: Date.now() } }, { upsert: true })
     }
     return ''
   })
-  if (req.get('accept') === 'application/json') return res.status(error ? 400 : 200).json({ error, count: count(req.sid), name: p?.name })
+  if (req.get('accept') === 'application/json') return res.status(error ? 400 : 200).json({ error, count: (await count(req.sid)), name: p?.name })
   if (!error) return res.redirect(303, '/cart')
-  const cart = getCart(req.sid)
+  const cart = (await getCart(req.sid))
   return page(req, res, 'Giỏ hàng', ui.cart(cart, totals(cart), error), 400)
 })
-app.get('/checkout', (req, res) => {
-  const cart = getCart(req.sid)
+app.get('/checkout', async (req, res) => {
+  const cart = (await getCart(req.sid))
   if (!cart.length || !cart.every(available)) return res.redirect('/cart')
-  const previous = req.user && latestOrder(req.user.id)
+  const previous = req.user && (await latestOrder(req.user.id))
   const form = { name: previous?.name || req.user?.name, phone: previous?.phone, address: previous?.address }
-  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart), form, '', req.user, wallet(req)))
+  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart), form, '', req.user, (await wallet(req))))
 })
-app.post('/checkout', (req, res) => {
+app.post('/checkout', async (req, res) => {
   const form = fields(req.body || {}, 'name phone address note policy', 1000)
-  const pay = payment(req, req.body)
+  const pay = (await payment(req, req.body))
   const valid = pay && form.name && form.name.length <= 120 && /^\+?[\d .()-]{8,20}$/.test(form.phone) &&
     form.phone.replace(/\D/g, '').length >= 8 && form.address && form.address.length <= 350 && form.policy === 'yes'
-  const result = transaction(() => {
-    const cart = getCart(req.sid)
+  const result = await transaction(async () => {
+    const cart = (await getCart(req.sid))
     if (!cart.length || !cart.every(available)) return {}
     const summary = totals(cart)
     if (!valid) return { cart, summary }
     const code = 'PB-' + randomBytes(6).toString('hex').toUpperCase()
     const { name, phone, address, note } = form
     const items = cart.map(({ slug, name, price, quantity }) => ({ slug, name, price, quantity }))
-    db.prepare('INSERT INTO orders(code,sid,document,user_id) VALUES (?,?,?,?)')
-      .run(code, req.sid, JSON.stringify({ name, phone, address, note, ...summary, items, ...pay }), req.user?.id ?? null)
-    const reserve = db.prepare('UPDATE catalog SET stock=stock-? WHERE slug=? AND stock>=?')
+    await db.insert('orders', { code, sid: req.sid, user_id: req.user?.id ?? null, created: new Date().toISOString().slice(0,19).replace('T',' '), status: 'received',
+      document: { name, phone, address, note, ...summary, items, ...pay } })
     for (const item of cart) {
-      if (!reserve.run(item.quantity, item.slug, item.quantity).changes) throw new Error('Stock changed during checkout')
+      const result = await db.update('catalog', { slug: item.slug, stock: { $gte: item.quantity } }, { $inc: { stock: -item.quantity } })
+      if (!result.matchedCount) throw new Error('Stock changed during checkout')
     }
-    db.prepare('DELETE FROM carts WHERE sid=?').run(req.sid)
+    await db.remove('carts', { sid: req.sid })
     return { code }
   })
   if (result.code) return res.redirect(303, '/order/' + result.code)
   if (!result.cart) return res.redirect(303, '/cart')
-  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.', req.user, wallet(req)), 400)
+  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.', req.user, (await wallet(req))), 400)
 })
-const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
-app.get('/order/:code', (req, res) => {
-  const row = db.prepare('SELECT * FROM orders WHERE code=? AND (user_id=? OR (user_id IS NULL AND sid=?))')
-    .get(req.params.code, req.user?.id ?? null, req.sid)
+const readOrder = ({ code, document, status, created }) => ({ ...document, code, status, created })
+app.get('/order/:code', async (req, res) => {
+  const row = await db.find('orders', { code: req.params.code, ...owned(req.user?.id, req.sid) })
   return row ? page(req, res, 'Đã ghi nhận đơn', ui.order(readOrder(row), req.user)) : missing(req, res)
 })
 accounts.mount(app, { page, ui, readOrder })
@@ -477,9 +371,9 @@ const authenticated = req => {
   return !!token && /^\d+$/.test(expires) && Number(expires) > Date.now() && equal(token, digest(expires))
 }
 const guard = (req, res, next) => authenticated(req) ? next() : res.redirect(303, '/admin/login')
-app.get('/admin/login', (req, res) => authenticated(req) ? res.redirect('/admin') : page(req, res, 'Đăng nhập quản trị', ui.login()))
+app.get('/admin/login', async (req, res) => authenticated(req) ? res.redirect('/admin') : page(req, res, 'Đăng nhập quản trị', ui.login()))
 const loginAttempts = new Map()
-app.post('/admin/login', (req, res) => {
+app.post('/admin/login', async (req, res) => {
   const now = Date.now()
   for (const [ip, attempt] of loginAttempts) if (attempt.until <= now) loginAttempts.delete(ip)
   const attempt = loginAttempts.get(req.ip) || { count: 0, until: now + 600000 }
@@ -493,20 +387,20 @@ app.post('/admin/login', (req, res) => {
   res.cookie('paw_admin', expires + '.' + digest(expires), { httpOnly: true, sameSite: 'strict', secure: req.secureCookie, maxAge: 8 * 3600000 })
   return res.redirect(303, '/admin')
 })
-app.post('/admin/logout', (req, res) => {
+app.post('/admin/logout', async (req, res) => {
   res.clearCookie('paw_admin', { httpOnly: true, sameSite: 'strict', secure: req.secureCookie })
   return res.redirect(303, '/admin/login')
 })
 const receiveImage = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 25, fieldSize: 64000 } }).single('imageFile')
 const imageUpload = (req, res, next) => receiveImage(req, res, error => {
   const file = req.file
-  if (error) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Không tải được ảnh. Chọn một ảnh JPG, PNG hoặc WebP tối đa 5 MB rồi thử lại.'), 400)
+  if (error) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Không tải được ảnh. Chọn một ảnh JPG, PNG hoặc WebP tối đa 5 MB rồi thử lại.'), 400).catch(next)
   if (file) {
     const b = file.buffer
     const extension = b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255 ? 'jpg'
       : b.length >= 8 && b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'png'
       : b.length >= 12 && b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP' ? 'webp' : ''
-    if (!extension || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Chỉ nhận ảnh JPG, PNG hoặc WebP tối đa 5 MB.'), 400)
+    if (!extension || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Chỉ nhận ảnh JPG, PNG hoặc WebP tối đa 5 MB.'), 400).catch(next)
     file.extension = extension
   }
   next()
@@ -520,85 +414,93 @@ const storeImage = (file, folder) => {
 }
 
 const adminTabs = {
-  products: req => {
+  products: async req => {
     const filters = fields(req.query, 'q group', 100)
     const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
-    const products = allProducts().filter(p => (!filters.group || groupOf(p) === filters.group) &&
+    const products = (await allProducts()).filter(p => (!filters.group || groupOf(p) === filters.group) &&
       normalize(p.name + ' ' + p.slug).includes(normalize(filters.q)))
     return ui.adminProducts(products, filters)
   },
-  guides: () => ui.adminGuides(allGuides()),
-  orders: () => ui.adminOrders(db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
-    db.prepare('SELECT * FROM messages ORDER BY id DESC').all()),
-  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
-    FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
+  guides: async () => ui.adminGuides(await allGuides()),
+  orders: async () => ui.adminOrders((await db.all('orders', {}, newest)).map(readOrder), await db.all('messages', {}, newest)),
+  refills: async () => ui.adminRefills(await subscriptions({}))
 }
-const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
-  ui.adminShell(tab, adminTabs[tab](req), req.query.saved === '1', error), status)
+const admin = async (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
+  ui.adminShell(tab, await adminTabs[tab](req), req.query.saved === '1', error), status)
 app.get('/admin', guard, (_req, res) => res.redirect('/admin/products'))
-for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, (req, res) => admin(req, res, tab))
+for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, async (req, res) => admin(req, res, tab))
 const editProduct = (req, res, product, editing, error = '', status = 200) => page(req, res,
   editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm', ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
-app.get('/admin/products/new', guard, (req, res) => editProduct(req, res, {}, false))
-app.post('/admin/payment', guard, (req, res) => {
+app.get('/admin/products/new', guard, async (req, res) => editProduct(req, res, {}, false))
+app.post('/admin/payment', guard, async (req, res) => {
   const { type, code, state } = fields(req.body || {}, 'type code state')
   if (!['paid','pending'].includes(state)) return res.sendStatus(400)
   let updated
-  if (type === 'order') updated = db.prepare("UPDATE orders SET document=json_set(document,'$.payment_status',?) WHERE code=?").run(state, code)
-  else if (type === 'refill') updated = db.prepare('UPDATE subscriptions SET payment_status=? WHERE code=?').run(state, code)
+  if (type === 'order') updated = await db.update('orders', { code }, { $set: { 'document.payment_status': state } })
+  else if (type === 'refill') updated = await db.update('subscriptions', { code }, { $set: { payment_status: state } })
   else return res.sendStatus(400)
-  if (!updated.changes) return missing(req, res)
+  if (!updated.matchedCount) return missing(req, res)
   return res.redirect(303, type === 'order' ? '/admin/orders?saved=1' : '/admin/refills?saved=1')
 })
-app.get('/admin/guides/new', guard, (req, res) => page(req, res, 'Thêm bài viết',
+app.get('/admin/guides/new', guard, async (req, res) => page(req, res, 'Thêm bài viết',
   ui.adminShell('guides', ui.adminNewGuide(), false, '')))
-app.get('/admin/products/edit/:slug', guard, (req, res) => {
-  const product = storedProduct(req.params.slug)
+app.get('/admin/products/edit/:slug', guard, async (req, res) => {
+  const product = (await storedProduct(req.params.slug))
   return product ? editProduct(req, res, product, true) : missing(req, res)
 })
-app.post('/admin/products', guard, imageUpload, (req, res) => {
+app.post('/admin/products', guard, imageUpload, async (req, res) => {
   const b = req.body || {}
   const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
-  p.image = storedProduct(p.slug)?.image || ''
+  const previous = await storedProduct(p.slug)
+  p.image = previous?.image || ''
+  const detailFields = ['detail_description', 'detail_ingredients', 'detail_care']
+  if (detailFields.some(key => Object.hasOwn(b, key))) {
+    const description = str(b.detail_description, 4000)
+    const care = str(b.detail_care, 4000)
+    const ingredients = str(b.detail_ingredients, 4000).split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+    if (description || care || ingredients.length) p.details = { description, care, ingredients }
+  } else if (previous?.details) {
+    p.details = previous.details
+  }
   const price = int(b.price, 100000000), stock = int(b.stock, 100000)
   const items = str(b.items, 16000).split(/\r?\n/).map(line => line.split('|').map(part => part.trim())).filter(parts => parts.some(Boolean))
   const related = [...new Set(str(b.related, 2000).split(',').map(value => value.trim()).filter(Boolean))]
+  const relatedRows = await db.all('catalog', { slug: { $in: related } })
   if (!validSlug(p.slug) || !p.name || !['all','dog','cat'].includes(p.species) || !['box','item','refill'].includes(p.kind) ||
     !Object.hasOwn(catalogGroups, p.group) || !Object.hasOwn(foodStages, p.stage) || ((p.group === 'food' || p.need === 'combo') && !p.stage) ||
     !Object.hasOwn(needs, p.need) || (!req.file && !validImage(p.image)) || !p.description || !p.usage || !p.caution || price === null || stock === null ||
     !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
-    related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
+    (related.includes(p.slug) || relatedRows.length !== related.length)) {
     return editProduct(req, res, { ...p, price: b.price, stock: b.stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes' },
-      Boolean(storedProduct(p.slug)), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh JPG/PNG/WebP, mã liên quan và bốn cột cho mỗi món.', 400)
+      Boolean(previous), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh JPG/PNG/WebP, mã liên quan và bốn cột cho mỗi món.', 400)
   }
   if (req.file) p.image = storeImage(req.file, 'products/' + p.group)
-  const previous = storedProduct(p.slug)
-  saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes',
+  await saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes',
     legacy: previous?.legacy === true, extraImage: previous?.extraImage })
   return res.redirect(303, '/admin/products?saved=1')
 })
-app.post('/admin/guides', guard, imageUpload, (req, res) => {
+app.post('/admin/guides', guard, imageUpload, async (req, res) => {
   const b = req.body || {}
   const g = { ...fields(b, 'slug title tag image summary', 600), content: str(b.content, 16000) }
-  const previous = db.prepare('SELECT document FROM guides WHERE slug=?').get(g.slug)
-  g.image = previous ? JSON.parse(previous.document).image : ''
+  const previous = await db.find('guides', { slug: g.slug })
+  g.image = previous?.document.image ?? ''
   if (!validSlug(g.slug) || Object.entries(g).some(([key,value]) => key !== 'image' && !value) || (!req.file && !validImage(g.image))) return admin(req, res, 'guides', 'Kiểm tra nội dung bài viết và ảnh JPG/PNG/WebP (bắt buộc khi thêm mới).', 400)
   if (req.file) g.image = storeImage(req.file, 'guides')
-  saveGuide({ ...g, active: b.active === 'yes' })
+  await saveGuide({ ...g, active: b.active === 'yes' })
   return res.redirect(303, '/admin/guides?saved=1')
 })
-app.post('/admin/orders', guard, (req, res) => {
+app.post('/admin/orders', guard, async (req, res) => {
   const b = fields(req.body || {}, 'code status')
-  if (!Object.hasOwn(ui.orderStates, b.status) || !db.prepare('UPDATE orders SET status=? WHERE code=?').run(b.status, b.code).changes) {
+  if (!Object.hasOwn(ui.orderStates, b.status) || !(await db.update('orders', { code: b.code }, { $set: { status: b.status } })).matchedCount) {
     return admin(req, res, 'orders', 'Không tìm thấy đơn hoặc trạng thái chưa hợp lệ.', 400)
   }
   return res.redirect(303, '/admin/orders?saved=1')
 })
-app.use((req, res) => missing(req, res))
+app.use(async (req, res) => missing(req, res))
 app.use((error, req, res, next) => {
   console.error(error)
   if (res.headersSent) return next(error)
-  return page(req, res, 'Có lỗi xảy ra', ui.notFound('Trang gặp sự cố. Vui lòng thử lại.'), error.status || 500)
+  return res.status(error.status || 500).send(ui.layout('Có lỗi xảy ra', ui.notFound('Trang gặp sự cố. Vui lòng thử lại.'), req.path, 0, req.user))
 })
 app.listen(port, host, () => {
   console.log('Paw&Box: http://' + host + ':' + port)

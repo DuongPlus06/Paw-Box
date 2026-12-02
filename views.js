@@ -1,6 +1,4 @@
-import { needs, speciesNames } from './catalog.js'
-import { catalogGroups, foodStages, groupOf, intervals, isRecurring } from './food-catalog.js'
-import { detailsFor } from './product-details.js'
+import { needs, speciesNames, catalogGroups, foodStages, groupOf, intervals, isRecurring } from './catalog.js'
 import { christmas } from './campaigns.js'
 
 const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
@@ -182,16 +180,16 @@ export function shop(ps, f) {
   }).join('') : empty('Chưa tìm thấy sản phẩm','Bạn có thể đổi bộ lọc hoặc thử tên khác.','/shop','Xem toàn bộ cửa hàng','search')}</div>`
 }
 const itemList = p => `<div class="items-list">${p.items.map(([name,qty,material,usage]) => {
-  const label = detailsFor(p.slug)?.ingredients && /ví dụ minh họa|^xem nhãn sản phẩm\.$/i.test(material) ? '' : material
+  const label = p.details?.ingredients?.length && /ví dụ minh họa|^xem nhãn sản phẩm\.$/i.test(material) ? '' : material
   return `<div><h3>${e(name)}</h3><span>${e(qty)}${label ? ' · ' + e(label) : ''}</span><p>${e(usage)}</p></div>`
 }).join('')}</div>`
 function productDetails(p) {
-  const details = detailsFor(p.slug)
+  const details = p.details
   if (!details) return ''
   const { description, care, ingredients } = details
-  return `<section class="panel product-details" aria-labelledby="mo-ta-chi-tiet"><h2 id="mo-ta-chi-tiet">Mô tả sản phẩm</h2><p>${e(description)}</p>
-    ${ingredients ? `<section class="product-ingredients"><h3>Thành phần dự kiến</h3><ul>${ingredients.map(ingredient => `<li>${e(ingredient)}</li>`).join('')}</ul><p class="ingredient-note">Thông tin chính thức sẽ được công bố trên nhãn sản phẩm.</p></section>` : ''}
-    <h3>Hướng dẫn sử dụng và bảo quản</h3><p>${e(care)}</p>
+  return `<section class="panel product-details" aria-labelledby="mo-ta-chi-tiet"><h2 id="mo-ta-chi-tiet">Chi tiết sản phẩm</h2>${description ? `<p>${e(description)}</p>` : ''}
+    ${ingredients?.length ? `<section class="product-ingredients"><h3>Thành phần dự kiến</h3><ul>${ingredients.map(ingredient => `<li>${e(ingredient)}</li>`).join('')}</ul><p class="ingredient-note">Thông tin chính thức sẽ được công bố trên nhãn sản phẩm.</p></section>` : ''}
+    ${care ? `<h3>Hướng dẫn sử dụng và bảo quản</h3><p>${e(care)}</p>` : ''}
   </section>`
 }
 const relatedGrid = (items, title = 'Mua lẻ và refill tương thích') => items.length ? `<section class="section"><h2>${title}</h2>${grid(items)}</section>` : ''
@@ -296,7 +294,7 @@ export function login(error) {
 }
 const activeField = active => `<label class="checkbox"><input type="checkbox" name="active" value="yes" ${active ? 'checked' : ''}> Hiển thị trên cửa hàng</label>`
 const imageField = image => `<label class="image-picker">Ảnh minh họa<input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp" data-image-upload ${image ? '' : 'required'}><small>JPG, PNG hoặc WebP · tối đa 5 MB. ${image ? 'Để trống để giữ ảnh hiện tại.' : 'Chọn ảnh từ thiết bị.'}</small><img data-image-preview src="${e(image || '')}" alt="Xem trước ảnh" ${image ? '' : 'hidden'} style="max-width:240px;max-height:180px;object-fit:contain"></label>`
-const productForm = (p = {}, editing = Boolean(p.slug)) => `<form class="form-stack" method="post" enctype="multipart/form-data" action="/admin/products"><div class="admin-fields">${input('slug','Mã sản phẩm',p.slug,'required pattern="[a-z0-9]+(-[a-z0-9]+)*" ' + (editing ? 'readonly' : ''))}${input('name','Tên sản phẩm',p.name,'required maxlength="150"')}${select('species','Thú cưng',speciesNames,p.species)}${select('group','Nhóm sản phẩm',catalogGroups,groupOf(p))}${select('kind','Loại sản phẩm',kinds,p.kind)}${select('need','Nhu cầu',needs,p.need)}${select('stage','Giai đoạn dùng thức ăn',foodStages,p.stage || '')}${input('price','Giá (₫)',p.price,'required type="number" min="0" max="100000000"')}${input('stock','Tồn kho',p.stock,'required type="number" min="0" max="100000"')}${imageField(p.image)}${input('badge','Nhãn sản phẩm',p.badge,'maxlength="100"')}${input('related','Mã sản phẩm liên quan (phân tách bằng dấu phẩy)',p.related?.join(', '))}</div>${textarea('description','Mô tả',p.description,'required rows="2"')}${textarea('items','Mỗi dòng một món theo mẫu Tên | Số lượng | Thành phần hoặc vật liệu | Cách dùng',p.items?.map(item => item.join(' | ')).join('\n'),'required rows="4"')}${textarea('usage','Đối tượng và cách dùng',p.usage,'required rows="2"')}${textarea('caution','Lưu ý',p.caution,'required rows="2"')}${activeField(p.active ?? true)}<label class="checkbox"><input type="checkbox" name="recurring" value="yes" ${p.recurring ? 'checked' : ''}> Có tùy chọn giao định kỳ demo</label><button class="button primary">Lưu sản phẩm</button></form>`
+const productForm = (p = {}, editing = Boolean(p.slug)) => `<form class="form-stack" method="post" enctype="multipart/form-data" action="/admin/products"><div class="admin-fields">${input('slug','Mã sản phẩm',p.slug,'required pattern="[a-z0-9]+(-[a-z0-9]+)*" ' + (editing ? 'readonly' : ''))}${input('name','Tên sản phẩm',p.name,'required maxlength="150"')}${select('species','Thú cưng',speciesNames,p.species)}${select('group','Nhóm sản phẩm',catalogGroups,groupOf(p))}${select('kind','Loại sản phẩm',kinds,p.kind)}${select('need','Nhu cầu',needs,p.need)}${select('stage','Giai đoạn dùng thức ăn',foodStages,p.stage || '')}${input('price','Giá (₫)',p.price,'required type="number" min="0" max="100000000"')}${input('stock','Tồn kho',p.stock,'required type="number" min="0" max="100000"')}${imageField(p.image)}${input('badge','Nhãn sản phẩm',p.badge,'maxlength="100"')}${input('related','Mã sản phẩm liên quan (phân tách bằng dấu phẩy)',p.related?.join(', '))}</div>${textarea('description','Mô tả',p.description,'required rows="2"')}${textarea('items','Mỗi dòng một món theo mẫu Tên | Số lượng | Thành phần hoặc vật liệu | Cách dùng',p.items?.map(item => item.join(' | ')).join('\n'),'required rows="4"')}${textarea('usage','Đối tượng và cách dùng',p.usage,'required rows="2"')}${textarea('caution','Lưu ý',p.caution,'required rows="2"')}${textarea('detail_description','Mô tả chi tiết',p.details?.description,'rows="3" maxlength="4000"')}${textarea('detail_ingredients','Thành phần dự kiến (mỗi dòng một mục)',p.details?.ingredients?.join('\n'),'rows="4" maxlength="4000"')}${textarea('detail_care','Hướng dẫn sử dụng và bảo quản chi tiết',p.details?.care,'rows="3" maxlength="4000"')}${activeField(p.active ?? true)}<label class="checkbox"><input type="checkbox" name="recurring" value="yes" ${p.recurring ? 'checked' : ''}> Có tùy chọn giao định kỳ demo</label><button class="button primary">Lưu sản phẩm</button></form>`
 const guideForm = (g = {}) => `<form class="form-stack" method="post" enctype="multipart/form-data" action="/admin/guides"><div class="admin-fields">${input('slug','Mã bài viết',g.slug,'required pattern="[a-z0-9]+(-[a-z0-9]+)*" ' + (g.slug ? 'readonly' : ''))}${input('title','Tiêu đề',g.title,'required')}${input('tag','Chủ đề',g.tag,'required')}${imageField(g.image)}</div>${textarea('summary','Tóm tắt',g.summary,'required rows="2"')}${textarea('content','Nội dung bài viết. Bắt đầu đề mục bằng ## và gạch đầu dòng bằng dấu -.',g.content,'required rows="14"')}${activeField(g.active ?? true)}<button class="button primary">Lưu bài viết</button></form>`
 const fold = (title, body) => `<details class="panel admin-fold"><summary>${title}</summary>${body}</details>`
 const subscriptionLabel = row => row.status === 'cancelled' ? 'Đã hủy' : 'Đã ghi nhận'

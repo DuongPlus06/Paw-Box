@@ -19,30 +19,6 @@ function returnTo(target) {
   return '/account'
 }
 
-export function migrateAccounts(db) {
-  if (!db.prepare("INSERT OR IGNORE INTO metadata VALUES ('accounts-1')").run().changes) return
-  db.exec(`
-    CREATE TABLE accounts (
-      id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE, salt TEXT, password_hash TEXT
-    );
-    CREATE TABLE account_identities (
-      provider TEXT NOT NULL, subject TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES accounts(id),
-      PRIMARY KEY(provider,subject)
-    );
-    CREATE TABLE account_sessions (
-      token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES accounts(id), expires INTEGER NOT NULL
-    );
-    CREATE TABLE account_oauth (
-      state_hash TEXT PRIMARY KEY, provider TEXT NOT NULL, sid TEXT NOT NULL, user_id INTEGER REFERENCES accounts(id),
-      verifier TEXT NOT NULL, target TEXT NOT NULL, expires INTEGER NOT NULL
-    );
-    ALTER TABLE orders ADD COLUMN user_id INTEGER REFERENCES accounts(id);
-    ALTER TABLE subscriptions ADD COLUMN user_id INTEGER REFERENCES accounts(id);
-    ALTER TABLE subscriptions ADD COLUMN address TEXT NOT NULL DEFAULT '';
-    CREATE INDEX orders_account ON orders(user_id);
-    CREATE INDEX subscriptions_account ON subscriptions(user_id,slug);
-  `)
-}
 
 export function createAccounts(db, transaction, publicOrigin) {
   const google = new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
@@ -63,25 +39,30 @@ export function createAccounts(db, transaction, publicOrigin) {
     attempts.set(key, { ...attempt, n: attempt.n + 1 })
     return true
   }
-  const session = db.prepare(`SELECT a.id,a.name,a.email FROM account_sessions s JOIN accounts a ON a.id=s.user_id
-    WHERE s.token_hash=? AND s.expires>?`)
-  const accountByEmail = db.prepare('SELECT * FROM accounts WHERE email=?')
-  const identity = db.prepare(`SELECT a.id FROM account_identities i JOIN accounts a ON a.id=i.user_id
-    WHERE i.provider=? AND i.subject=?`)
-  const identities = db.prepare('SELECT DISTINCT provider FROM account_identities WHERE user_id=?')
-  const insertAccount = db.prepare('INSERT INTO accounts(name,email,salt,password_hash) VALUES (?,?,?,?)')
-  const dropSession = db.prepare('DELETE FROM account_sessions WHERE token_hash=?')
+  const session = async (token_hash, now) => {
+    const record = await db.find('account_sessions', { token_hash, expires: { $gt: now } })
+    if (!record) return null
+    const account = await db.find('accounts', { id: record.user_id })
+    return account && { id: account.id, name: account.name, email: account.email }
+  }
+  const accountByEmail = email => db.find('accounts', { email })
+  const identity = (provider, subject) => db.find('account_identities', { provider, subject })
+  const insertAccount = async (name, email, salt, password_hash) => {
+    const id = randomToken()
+    await db.insert('accounts', { id, name, email, salt, password_hash })
+    return id
+  }
   const setCartCookie = (req, res, sid) => res.cookie('paw_cart', sid, { ...cookieOptions(req), maxAge: sessionAge })
 
-  const signIn = (req, res, userId) => {
+  const signIn = async (req, res, userId) => {
     const token = randomToken()
     const sid = randomBytes(24).toString('hex')
-    transaction(() => {
-      db.prepare('DELETE FROM account_sessions WHERE expires<=?').run(Date.now())
-      db.prepare('INSERT INTO account_sessions VALUES (?,?,?)').run(hash(token), userId, Date.now() + sessionAge)
-      db.prepare('UPDATE orders SET user_id=? WHERE sid=? AND user_id IS NULL').run(userId, req.sid)
-      db.prepare('UPDATE subscriptions SET user_id=? WHERE sid=? AND user_id IS NULL').run(userId, req.sid)
-      db.prepare('UPDATE carts SET sid=? WHERE sid=?').run(sid, req.sid)
+    await transaction(async () => {
+      await db.remove('account_sessions', { expires: { $lte: Date.now() } })
+      await db.insert('account_sessions', { token_hash: hash(token), user_id: userId, expires: Date.now() + sessionAge })
+      await db.updateMany('orders', { sid: req.sid, user_id: null }, { $set: { user_id: userId } })
+      await db.updateMany('subscriptions', { sid: req.sid, user_id: null }, { $set: { user_id: userId } })
+      await db.updateMany('carts', { sid: req.sid }, { $set: { sid } })
     })
     setCartCookie(req, res, sid)
     res.cookie('paw_account', token, { ...cookieOptions(req), maxAge: sessionAge })
@@ -127,7 +108,7 @@ export function createAccounts(db, transaction, publicOrigin) {
       duplicate: 'Email này đã có tài khoản. Hãy đăng nhập rồi liên kết trong trang tài khoản.',
       linked: 'Tài khoản mạng xã hội này đã liên kết với một tài khoản Paw&Box khác.'
     }
-    const routeAuth = mode => (req, res) => {
+    const routeAuth = mode => async (req, res) => {
       if (req.user) return res.redirect(returnTo(req.query.next))
       return authPage(req, res, mode, { next: returnTo(req.query.next) },
         Object.hasOwn(errorMessages, req.query.error) ? errorMessages[req.query.error] : '')
@@ -145,12 +126,12 @@ export function createAccounts(db, transaction, publicOrigin) {
       }
       const salt = randomBytes(24).toString('hex')
       const calculated = await digestPassword(password, salt)
-      const result = transaction(() => {
-        if (accountByEmail.get(form.email)) return null
-        return insertAccount.run(form.name, form.email, salt, calculated.toString('hex')).lastInsertRowid
+      const result = await transaction(async () => {
+        if (await accountByEmail(form.email)) return null
+        return await insertAccount(form.name, form.email, salt, calculated.toString('hex'))
       })
       if (!result) return authPage(req, res, 'register', form, 'Email này đã được sử dụng. Hãy đăng nhập để tiếp tục.', 409)
-      signIn(req, res, result)
+      await signIn(req, res, result)
       return res.redirect(303, form.next)
     })
     app.post('/account/login', async (req, res) => {
@@ -160,41 +141,41 @@ export function createAccounts(db, transaction, publicOrigin) {
       const password = typeof b.password === 'string' ? b.password : ''
       const limitKey = 'login:' + req.ip
       if (!limit(limitKey)) return authPage(req, res, 'login', form, 'Hãy thử lại sau 15 phút.', 429)
-      const account = validEmail(form.email) ? accountByEmail.get(form.email) : undefined
+      const account = validEmail(form.email) ? await accountByEmail(form.email) : undefined
       if (password.length >= 10 && password.length <= 128) {
         const calculated = await digestPassword(password, account?.salt || '0'.repeat(48))
         if (account?.password_hash && timingSafeEqual(calculated, Buffer.from(account.password_hash, 'hex'))) {
           attempts.delete(limitKey)
-          signIn(req, res, account.id)
+          await signIn(req, res, account.id)
           return res.redirect(303, form.next)
         }
       }
       return authPage(req, res, 'login', form, 'Email hoặc mật khẩu chưa đúng.', 401)
     })
-    app.post('/account/logout', (req, res) => {
-      if (req.accountToken) dropSession.run(hash(req.accountToken))
+    app.post('/account/logout', async (req, res) => {
+      if (req.accountToken) await db.remove('account_sessions', { token_hash: hash(req.accountToken) })
       res.clearCookie('paw_account', cookieOptions(req))
       if (req.user) setCartCookie(req, res, randomBytes(24).toString('hex'))
       return res.redirect(303, '/account/login')
     })
-    app.get('/account', (req, res) => {
+    app.get('/account', async (req, res) => {
       if (!req.user) return res.redirect(accountLoginURL('/account'))
-      const orders = db.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created DESC,rowid DESC').all(req.user.id).map(readOrder)
-      const connected = new Set(identities.all(req.user.id).map(row => row.provider))
+      const orders = (await db.all('orders', { user_id: req.user.id }, { created: -1, sequence: -1, _id: -1 })).map(readOrder)
+      const connected = new Set((await db.all('account_identities', { user_id: req.user.id })).map(row => row.provider))
       const error = Object.hasOwn(errorMessages, req.query.error) ? errorMessages[req.query.error] : ''
       return page(req, res, 'Tài khoản của bạn', ui.account(req.user, orders, providers, connected, error, req.query.linked === '1'))
     })
-    const settings = (req, res, error = '', status = 200) => {
-      const account = db.prepare('SELECT name,password_hash FROM accounts WHERE id=?').get(req.user.id)
-      const cards = db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id)
+    const settings = async (req, res, error = '', status = 200) => {
+      const account = await db.find('accounts', { id: req.user.id })
+      const cards = await db.all('refill_demo_wallet', { user_id: req.user.id })
       return page(req, res, 'Cài đặt tài khoản', ui.accountSettings(account.name, Boolean(account.password_hash), req.query.saved, error, cards), status)
     }
-    app.get('/account/settings', (req, res) => req.user ? settings(req, res) : res.redirect(accountLoginURL('/account/settings')))
-    app.post('/account/settings/name', (req, res) => {
+    app.get('/account/settings', async (req, res) => req.user ? settings(req, res) : res.redirect(accountLoginURL('/account/settings')))
+    app.post('/account/settings/name', async (req, res) => {
       if (!req.user) return res.redirect(303, accountLoginURL('/account/settings'))
       const name = value(req.body?.name, 121)
       if (!name || name.length > 120) return settings(req, res, 'Nhập tên từ 1 đến 120 ký tự.', 400)
-      db.prepare('UPDATE accounts SET name=? WHERE id=?').run(name, req.user.id)
+      await db.update('accounts', { id: req.user.id }, { $set: { name } })
       return res.redirect(303, '/account/settings?saved=name')
     })
     app.post('/account/settings/password', async (req, res) => {
@@ -205,7 +186,7 @@ export function createAccounts(db, transaction, publicOrigin) {
         return settings(req, res, 'Mật khẩu mới phải khác mật khẩu hiện tại, dài từ 10 đến 128 ký tự và khớp phần xác nhận.', 400)
       }
       if (!limit('password:' + req.user.id)) return settings(req, res, 'Hãy thử lại sau 15 phút.', 429)
-      const account = db.prepare('SELECT salt,password_hash FROM accounts WHERE id=?').get(req.user.id)
+      const account = await db.find('accounts', { id: req.user.id })
       if (!account.password_hash) return settings(req, res, 'Hãy quản lý mật khẩu tại Google hoặc Facebook.', 400)
       const previous = await digestPassword(current, account.salt)
       if (!timingSafeEqual(previous, Buffer.from(account.password_hash, 'hex'))) {
@@ -213,13 +194,11 @@ export function createAccounts(db, transaction, publicOrigin) {
       }
       const salt = randomBytes(24).toString('hex')
       const next = (await digestPassword(password, salt)).toString('hex')
-      const updated = transaction(() => {
-        if (!session.get(hash(req.accountToken), Date.now())) return false
-        const result = db.prepare('UPDATE accounts SET salt=?,password_hash=? WHERE id=? AND password_hash=?')
-          .run(salt, next, req.user.id, account.password_hash)
-        if (result.changes) db.prepare('DELETE FROM account_sessions WHERE user_id=? AND token_hash<>?')
-          .run(req.user.id, hash(req.accountToken))
-        return Boolean(result.changes)
+      const updated = await transaction(async () => {
+        if (!await session(hash(req.accountToken), Date.now())) return false
+        const result = await db.update('accounts', { id: req.user.id, password_hash: account.password_hash }, { $set: { salt, password_hash: next } })
+        if (result.modifiedCount) await db.remove('account_sessions', { user_id: req.user.id, token_hash: { $ne: hash(req.accountToken) } })
+        return Boolean(result.modifiedCount)
       })
       if (!updated) return settings(req, res, 'Phiên đăng nhập hoặc mật khẩu đã thay đổi. Vui lòng đăng nhập lại.', 409)
       attempts.delete('password:' + req.user.id)
@@ -227,7 +206,7 @@ export function createAccounts(db, transaction, publicOrigin) {
     })
 
     const callbackUri = provider => publicOrigin + '/auth/' + provider + '/callback'
-    const begin = link => (req, res) => {
+    const begin = link => async (req, res) => {
       res.set('Referrer-Policy', 'no-referrer')
       const provider = req.params.provider
       if (link && !req.user) return res.redirect(303, '/account/login')
@@ -243,9 +222,9 @@ export function createAccounts(db, transaction, publicOrigin) {
         params.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'))
         params.set('code_challenge_method', 'S256')
       }
-      db.prepare('DELETE FROM account_oauth WHERE expires<=?').run(Date.now())
-      db.prepare('INSERT INTO account_oauth VALUES (?,?,?,?,?,?,?)').run(hash(state), provider, req.sid, link ? req.user.id : null,
-        verifier, returnTo(req.query.next), Date.now() + 10 * 60000)
+      await db.remove('account_oauth', { expires: { $lte: Date.now() } })
+      await db.insert('account_oauth', { state_hash: hash(state), provider, sid: req.sid, user_id: link ? req.user.id : null,
+        verifier, target: returnTo(req.query.next), expires: Date.now() + 10 * 60000 })
       const url = provider === 'google' ? 'https://accounts.google.com/o/oauth2/v2/auth' : 'https://www.facebook.com/v26.0/dialog/oauth'
       return res.redirect(303, url + '?' + params)
     }
@@ -259,8 +238,7 @@ export function createAccounts(db, transaction, publicOrigin) {
         new URLSearchParams({ error: code, next: target }))
       const state = value(req.query.state, 80)
       if (!enabled(provider) || !/^[\w-]{43}$/.test(state)) return error('oauth')
-      const ticket = db.prepare(`DELETE FROM account_oauth WHERE state_hash=? AND provider=? AND sid=? AND expires>?
-        RETURNING user_id,verifier,target`).get(hash(state), provider, req.sid, Date.now())
+      const ticket = await db.take('account_oauth', { state_hash: hash(state), provider, sid: req.sid, expires: { $gt: Date.now() } })
       target = returnTo(ticket?.target)
       const code = value(req.query.code, 4096)
       if (!ticket || ticket.user_id !== (req.user?.id ?? null) || !code) return error('oauth')
@@ -269,34 +247,34 @@ export function createAccounts(db, transaction, publicOrigin) {
       catch { return error('oauth') }
       const subject = value(user.subject, 255)
       if (!subject) return error('oauth')
-      const result = transaction(() => {
-        const existing = identity.get(provider, subject)
+      const result = await transaction(async () => {
+        const existing = await identity(provider, subject)
         if (ticket.user_id) {
-          if (existing && existing.id !== ticket.user_id) return { error: 'linked' }
-          if (!existing) db.prepare('INSERT INTO account_identities VALUES (?,?,?)').run(provider, subject, ticket.user_id)
+          if (existing && existing.user_id !== ticket.user_id) return { error: 'linked' }
+          if (!existing) await db.insert('account_identities', { provider, subject, user_id: ticket.user_id })
           return { linked: true }
         }
-        if (existing) return { id: existing.id }
+        if (existing) return { id: existing.user_id }
         const email = emailValue(user.email)
-        if (validEmail(email) && accountByEmail.get(email)) return { error: 'duplicate' }
-        const id = insertAccount.run(value(user.name) || config[provider].label, validEmail(email) ? email : null, null, null).lastInsertRowid
-        db.prepare('INSERT INTO account_identities VALUES (?,?,?)').run(provider, subject, id)
+        if (validEmail(email) && await accountByEmail(email)) return { error: 'duplicate' }
+        const id = await insertAccount(value(user.name) || config[provider].label, validEmail(email) ? email : null, null, null)
+        await db.insert('account_identities', { provider, subject, user_id: id })
         return { id }
       })
       if (result.error) return error(result.error)
       if (result.linked) return res.redirect(303, '/account?linked=1')
-      signIn(req, res, result.id)
+      await signIn(req, res, result.id)
       return res.redirect(303, ticket.target)
     })
   }
 
   return {
     mount,
-    identify(req, cookies) {
+    async identify(req, cookies) {
       const token = cookies.paw_account || ''
       if (!/^[\w-]{43}$/.test(token)) return
       req.accountToken = token
-      req.user = session.get(hash(token), Date.now())
+      req.user = await session(hash(token), Date.now())
     }
   }
 }

@@ -1,6 +1,6 @@
 # Paw&Box
 
-Cửa hàng mẫu cho chó và mèo, xây bằng Node.js 24, Express và SQLite. Giao diện tiếng Việt có ba nhóm sản phẩm gồm hộp đồ ăn và dinh dưỡng, vật phẩm và phụ kiện, combo và tùy chọn linh hoạt. Website hỗ trợ mua lẻ, refill, gợi ý theo hồ sơ thú cưng, hướng dẫn QR, đặt đơn và đăng ký giao định kỳ demo.
+Cửa hàng mẫu cho chó và mèo, xây bằng Node.js 24, Express và MongoDB. Giao diện tiếng Việt có ba nhóm sản phẩm gồm hộp đồ ăn và dinh dưỡng, vật phẩm và phụ kiện, combo và tùy chọn linh hoạt. Website hỗ trợ mua lẻ, refill, gợi ý theo hồ sơ thú cưng, hướng dẫn QR, đặt đơn và đăng ký giao định kỳ demo.
 
 ## Chạy trên máy Windows này
 
@@ -10,7 +10,7 @@ Mở PowerShell trong thư mục dự án và chạy:
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-Mở [cửa hàng](http://127.0.0.1:3000/) hoặc [trang quản trị](http://127.0.0.1:3000/admin). Lần chạy đầu tạo cơ sở dữ liệu mẫu tại `data/pawbox.sqlite` và mật khẩu quản trị ngẫu nhiên tại `data/admin-password.txt`. Bạn cũng có thể đặt biến môi trường `ADMIN_PASSWORD` trước khi khởi động.
+Mở [cửa hàng](http://127.0.0.1:3000/) hoặc [trang quản trị](http://127.0.0.1:3000/admin). Lần chạy đầu tạo mật khẩu quản trị ngẫu nhiên tại `data/admin-password.txt`. Bạn cũng có thể đặt biến môi trường `ADMIN_PASSWORD` trước khi khởi động.
 
 Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start`. Máy chủ mặc định lắng nghe tại `127.0.0.1:3000`. Biến `PORT` đổi cổng, `HOST` đổi địa chỉ lắng nghe và `PAWBOX_DATA` đổi thư mục dữ liệu.
 
@@ -18,14 +18,13 @@ Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start
 
 - Kết nối nhánh `main` và dùng lệnh chạy `npm start`. Khi chạy trên Railway, ứng dụng mặc định lắng nghe tại `0.0.0.0` và dùng cổng từ `PORT`. Nếu domain có Target Port cố định, đặt biến `PORT` trùng cổng đó, ví dụ `8080`. Có thể dùng `/health` làm Healthcheck Path.
 - Ứng dụng lấy domain HTTPS từ `RAILWAY_PUBLIC_DOMAIN` để tạo mã QR và kiểm tra nguồn của các biểu mẫu. Có thể đặt `PUBLIC_URL` nếu cần chỉ định địa chỉ khác. Đặt biến `ADMIN_PASSWORD` cho trang quản trị.
-- Gắn Railway Volume tại `/data` để giữ SQLite và dữ liệu sau khi triển khai lại. Ứng dụng dùng thư mục mount Railway tự cung cấp. Nếu đã đặt `PAWBOX_DATA`, trỏ biến này đến cùng thư mục.
+- Gắn Railway Volume tại `/data` để giữ ảnh tải lên và mật khẩu admin sau khi triển khai lại. Ứng dụng dùng thư mục mount Railway tự cung cấp. Nếu đã đặt `PAWBOX_DATA`, trỏ biến này đến cùng thư mục.
 
 ## Dùng bản trải nghiệm
 
 - Đặt hàng chỉ ghi nhận đơn và cập nhật tồn kho demo. Dùng thông tin nhận hàng mẫu khi thử. Phí giao hàng demo là 30.000 ₫ và miễn phí từ 350.000 ₫.
 - Quản trị viên có thể thêm, chỉnh sửa hoặc ẩn sản phẩm và bài viết, chỉnh giá và tồn kho, xem phản hồi và cập nhật trạng thái đơn. Ảnh sản phẩm đặt trong `public/images` và được tham chiếu bằng đường dẫn như `/images/products/food/starter.jpg`.
 - [Giao định kỳ](http://127.0.0.1:3000/subscription) lưu yêu cầu mỗi 2 hoặc 4 tuần cho hộp bữa ăn hoặc refill theo loài. Khách chỉnh địa chỉ, đổi chu kỳ hoặc hủy trong tài khoản. Quản trị viên xem yêu cầu trong mục Đăng ký định kỳ.
-- Khi nâng cấp từ danh mục cũ, SQLite thêm các sản phẩm mới một lần và ẩn bốn box chăm sóc cũ khỏi cửa hàng. Hướng dẫn QR cũ và lịch sử đơn vẫn truy cập được.
 - Mã QR tải được trên trang hướng dẫn của từng sản phẩm. Đặt `PUBLIC_URL` thành địa chỉ gốc mà thiết bị quét truy cập được trước khi tải mã để in hoặc chia sẻ. Khi thử qua mạng nội bộ, đặt thêm `HOST=0.0.0.0` và dùng địa chỉ IP nội bộ trong `PUBLIC_URL`. Mã tạo với cấu hình mặc định dẫn đến máy đang chạy website.
 - Ảnh, cấu hình sản phẩm, tồn kho và giá là dữ liệu minh họa. Thông tin thành phần và điều kiện giao dịch cần được xác nhận trước khi mở bán.
 
@@ -40,7 +39,7 @@ Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://<domain>/auth/google/callback` |
 | Facebook | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `https://<domain>/auth/facebook/callback` |
 
-Khách đã có tài khoản nên đăng nhập trước rồi chọn **Liên kết** trong trang tài khoản để dùng Google hoặc Facebook với cùng lịch sử. Khi triển khai lại, gắn Volume cho SQLite để giữ lịch sử đơn hàng, địa chỉ refill và tài khoản.
+Khách đã có tài khoản nên đăng nhập trước rồi chọn **Liên kết** trong trang tài khoản để dùng Google hoặc Facebook với cùng lịch sử. MongoDB lưu lịch sử đơn hàng, địa chỉ refill và tài khoản.
 
 Trên Railway, dùng `PUBLIC_URL=https://paw-box-production.up.railway.app`. Đăng ký hai callback sau trong bảng điều khiển của từng ứng dụng, rồi lưu các biến tương ứng trong **Railway → Variables** và triển khai lại.
 
@@ -68,6 +67,14 @@ Trong **Tài khoản → Cài đặt tài khoản**, khách có thể sửa tên
 | `{starter,daily,treat,refill,combo}-{dog,cat}-v2.jpg`, `retail-{kibble,treat}-{dog,cat}.jpg` | Dựa trên ảnh túi thức ăn bán lẻ do người dùng cung cấp. Bao bì Paw&Box dùng nhãn kem viền vàng, chân dung thú cưng, tên và khối lượng ngắn gọn. Bản chó xanh thông và bản mèo cam đất. Phối cảnh quầy gỗ, ánh sáng ấm và nền kệ mờ. |
 | `grooming-brush.jpg`, `pet-nail-clippers.jpg`, `waste-bag-refills.jpg`, `travel-water-bottle.jpg` | Ảnh chụp lược có nút gỡ, kềm móng, ba cuộn túi vệ sinh và bình nước có máng gập. Dùng nền sage hoặc kem và làm rõ chi tiết vật liệu. |
 
-Ảnh được phân loại trong `public/images`: `products/food` (đồ ăn), `products/supplies` (phụ kiện), `guides` (cẩm nang), `banners` và `site` (giao diện). Máy chủ tự chuyển các đường dẫn cũ trong SQLite khi khởi động.
+Ảnh được phân loại trong `public/images`: `products/food` (đồ ăn), `products/supplies` (phụ kiện), `guides` (cẩm nang), `banners` và `site` (giao diện). Máy chủ tự chuyển các đường dẫn cũ trong danh mục khi khởi động.
 
-Trong admin, thêm/sửa sản phẩm hoặc bài viết bằng cách chọn ảnh JPG, PNG hay WebP tối đa 5 MB. Khi sửa, để trống để giữ ảnh cũ. Ảnh mới được đặt tên ngẫu nhiên và lưu tại `<PAWBOX_DATA>/uploads/products/<nhóm>` hoặc `<PAWBOX_DATA>/uploads/guides`, phục vụ qua `/images/uploads/`. Thư mục này nằm cùng vùng dữ liệu SQLite; khi sao lưu hoặc triển khai cần giữ cả thư mục dữ liệu trên Volume.
+Trong admin, thêm/sửa sản phẩm hoặc bài viết bằng cách chọn ảnh JPG, PNG hay WebP tối đa 5 MB. Khi sửa, để trống để giữ ảnh cũ. Ảnh mới được đặt tên ngẫu nhiên và lưu tại `<PAWBOX_DATA>/uploads/products/<nhóm>` hoặc `<PAWBOX_DATA>/uploads/guides`, phục vụ qua `/images/uploads/`. Khi sao lưu hoặc triển khai, giữ thư mục ảnh trên Volume cùng với bản sao lưu MongoDB.
+
+## MongoDB
+
+Đặt `MONGODB_URI` trong môi trường máy chủ hoặc trong `data/.env` ở máy cá nhân. `MONGODB_DB` mặc định là `pawbox`. Trên Railway, dùng biến môi trường của dịch vụ. Dùng tên database riêng cho từng môi trường để dữ liệu cục bộ và dữ liệu triển khai không ghi chung.
+
+Ứng dụng đọc và ghi MongoDB trực tiếp. Sản phẩm, bài viết, giỏ hàng, đơn hàng, tài khoản và đăng ký refill có các collection riêng. MongoDB phải hỗ trợ transaction, ví dụ MongoDB Atlas hoặc replica set.
+
+Khi nâng cấp từ bản MongoDB trước, ứng dụng nhập dữ liệu từ document cũ trong `pawbox_state` một lần. Document cũ được giữ làm bản đối chiếu. Database mới sẽ có danh mục và cẩm nang trống. Thêm sản phẩm và bài viết qua trang quản trị. File ảnh tải lên vẫn ở thư mục dữ liệu trên máy chủ.

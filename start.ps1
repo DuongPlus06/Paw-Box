@@ -9,7 +9,7 @@ if (!(Test-Path -LiteralPath $node)) { throw 'Install Node.js 24 or later before
 $env:Path = "$(Split-Path -Parent $node);$env:Path"
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    $dependencies = 'express', 'qrcode', 'google-auth-library', 'multer'
+    $dependencies = 'express', 'qrcode', 'google-auth-library', 'multer', 'mongodb'
     $missing = $dependencies | Where-Object { !(Test-Path -LiteralPath "node_modules/$_/package.json") }
     if ($missing) {
         npm.cmd ci
