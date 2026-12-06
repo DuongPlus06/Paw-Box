@@ -1,15 +1,15 @@
 export const needs = {
-  starter: 'Mới bắt đầu', daily: 'Bữa ăn hằng ngày', treats: 'Ăn thưởng',
-  combo: 'Ăn uống & vui chơi', play: 'Vui chơi', feeding: 'Dụng cụ ăn uống', clean: 'Vệ sinh'
+  starter: "Just started", daily: "Daily meal", treats: "Eat rewards",
+  combo: "Eat, drink & have fun", play: "Have fun", feeding: "Eating utensils", clean: "Cleaning"
 }
-export const speciesNames = { dog: 'Chó', cat: 'Mèo', all: 'Chó & mèo' }
+export const speciesNames = { dog: "Dog", cat: "Cat", all: "Dogs & cats" }
 
 export const catalogGroups = {
-  food: 'Hộp đồ ăn & dinh dưỡng',
-  supplies: 'Vật phẩm & phụ kiện',
-  flexible: 'Combo & tùy chọn linh hoạt'
+  food: "Food & nutrition box",
+  supplies: "Items & accessories",
+  flexible: "Flexible combos & options"
 }
-export const foodStages = { '': 'Không áp dụng', young: 'Chó/mèo con', adult: 'Chó/mèo trưởng thành' }
-export const intervals = { 14: 'Mỗi 2 tuần', 28: 'Mỗi 4 tuần' }
+export const foodStages = { '': "Not applicable", young: "Dog/kitten", adult: "Adult dog/cat" }
+export const intervals = { 14: "Every 2 weeks", 28: "Every 4 weeks" }
 export const groupOf = product => product.group || (product.kind === 'refill' ? 'flexible' : 'supplies')
 export const isRecurring = p => p?.active && p.stock > 0 && p.recurring === true

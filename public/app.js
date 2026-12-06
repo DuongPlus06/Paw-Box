@@ -62,11 +62,11 @@ if (cardForm) {
     const sample = samples.find(option => option.number === pan.value.replace(/[ -]/g, ''))
     let message = ''
     const digits = pan.value.replace(/\D/g, '')
-    if (digits.length !== 16) message = 'Số thẻ cần đủ 16 chữ số. Bạn đang nhập ' + digits.length + ' chữ số.'
-    else if (!sample) message = 'Số thẻ được hỗ trợ: Visa 4242 4242 4242 4242 hoặc Mastercard 5555 5555 5555 4444.'
-    else if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.value)) message = 'Nhập hạn dùng theo MM/YY, ví dụ 12/29.'
-    else if (new Date(2000 + Number(expiry.value.slice(3)), Number(expiry.value.slice(0,2)), 1) <= new Date()) message = 'Thẻ đã hết hạn. Nhập hạn dùng trong tương lai, ví dụ 12/29.'
-    else if (cvv.value !== '123') message = 'Dùng CVV 123 cho thẻ này.'
+    if (digits.length !== 16) message = "The card number needs to be 16 digits long. You are entering " + digits.length + " digits."
+    else if (!sample) message = "Supported card numbers: Visa 4242 4242 4242 4242 or Mastercard 5555 5555 5555 4444."
+    else if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.value)) message = "Enter the expiration date in MM/YY, for example 12/29."
+    else if (new Date(2000 + Number(expiry.value.slice(3)), Number(expiry.value.slice(0,2)), 1) <= new Date()) message = "Card has expired. Enter a future expiration date, for example 12/29."
+    else if (cvv.value !== '123') message = "Use CVV 123 for this card."
     if (message) {
       event.preventDefault()
       error.textContent = message
@@ -100,7 +100,7 @@ if (cardForm) {
       dialog.close()
       showCards()
     } catch {
-      error.textContent = 'Chưa lưu được thẻ. Vui lòng thử lại.'
+      error.textContent = "The card cannot be saved. Please try again."
       error.hidden = false
     }
   })
@@ -111,8 +111,8 @@ if (refillTimers.length) {
     const now = Date.now()
     for (const timer of refillTimers) {
       const hours = Math.ceil((Number(timer.dataset.refillTime) - now) / 3600000)
-      timer.textContent = hours <= 0 ? 'Đã đến lịch dự kiến' :
-        'Còn ' + (hours >= 24 ? Math.floor(hours / 24) + ' ngày ' : '') + (hours % 24) + ' giờ'
+      timer.textContent = hours <= 0 ? "The scheduled date has arrived" :
+        "Also " + (hours >= 24 ? Math.floor(hours / 24) + " day " : '') + (hours % 24) + " hour"
     }
   }
   refreshRefills()
@@ -145,7 +145,7 @@ if (carousel) {
   }
   const updatePause = () => {
     pause.textContent = paused ? '▶' : 'Ⅱ'
-    pause.setAttribute('aria-label', paused ? 'Bật tự động trượt' : 'Tạm dừng tự động trượt')
+    pause.setAttribute('aria-label', paused ? "Turn on auto-slide" : "Pause auto slide")
     schedule()
   }
   const move = index => { show(index); schedule() }
@@ -166,7 +166,7 @@ const nav = document.querySelector('#main-nav')
 menu?.addEventListener('click', () => {
   const open = nav.classList.toggle('open')
   menu.setAttribute('aria-expanded', String(open))
-  menu.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu')
+  menu.setAttribute('aria-label', open ? "Close the menu" : "Open the menu")
 })
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && menu?.getAttribute('aria-expanded') === 'true') {
@@ -207,7 +207,7 @@ function announce(message, showCart = false) {
   if (showCart) {
     const link = document.createElement('a')
     link.href = '/cart'
-    link.textContent = 'Xem giỏ'
+    link.textContent = "View basket"
     toast.append(link)
   }
   toast.classList.add('visible')
@@ -227,10 +227,10 @@ for (const form of document.querySelectorAll('form[data-add]')) {
       })
       const result = await response.json()
       if (typeof result.count === 'number') document.querySelector('[data-cart-count]').textContent = result.count
-      if (!response.ok) announce(result.error || 'Chưa thêm được sản phẩm.')
-      else announce('Đã thêm ' + result.name + ' vào giỏ.', true)
+      if (!response.ok) announce(result.error || "No products added yet.")
+      else announce("Added " + result.name + " into the basket.", true)
     } catch {
-      announce('Chưa nhận được phản hồi. Bạn có thể kiểm tra giỏ hàng.', true)
+      announce("No response received yet. You can check your shopping cart.", true)
     } finally {
       control.disabled = false
     }
@@ -241,7 +241,7 @@ for (const input of document.querySelectorAll('[data-image-upload]')) {
   let previewURL
   input.addEventListener('change', () => {
     const file = input.files[0]
-    input.setCustomValidity(file && (file.size > 5 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) ? 'Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.' : '')
+    input.setCustomValidity(file && (file.size > 5 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) ? "Choose JPG, PNG or WebP images up to 5 MB." : '')
     if (!input.checkValidity()) { input.reportValidity(); return }
     const preview = input.closest('label').querySelector('[data-image-preview]')
     if (!preview.dataset.original) preview.dataset.original = preview.getAttribute('src') || ''

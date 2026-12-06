@@ -95,6 +95,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('catalog-and-guides-import-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'import-catalog-and-guides.sql'), 'utf8'))
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('english-storefront-1')").run().changes) {
+    db.exec(readFileSync(resolve(root, 'migrations', 'english-storefront.sql'), 'utf8'))
+  }
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
@@ -162,7 +165,7 @@ const totals = cart => {
 }
 const available = p => p.active && p.quantity <= p.stock
 const page = (req, res, title, main, status = 200) => res.status(status).send(ui.layout(title, main, req.path, count(req.sid), req.user))
-const missing = (req, res) => page(req, res, 'Trang chưa tìm thấy', ui.notFound(), 404)
+const missing = (req, res) => page(req, res, "Page not found", ui.notFound(), 404)
 const str = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : ''
 const int = (value, max) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
 const validSlug = value => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
@@ -179,7 +182,7 @@ app.get('/', (req, res) => {
 })
 app.get(christmas.path, (req, res) => {
   const now = Date.now()
-  return page(req, res, 'Giáng sinh Paw&Box', ui.christmasPage(list(now).filter(christmasProduct), christmasStatus(now)))
+  return page(req, res, "Christmas Paw&Box", ui.christmasPage(list(now).filter(christmasProduct), christmasStatus(now)))
 })
 app.get('/shop', (req, res) => {
   const f = fields(req.query, 'group species kind need price q', 80)
@@ -188,7 +191,7 @@ app.get('/shop', (req, res) => {
     (!f.group || groupOf(p) === f.group) && (!f.species || p.species === f.species || p.species === 'all') && (!f.kind || p.kind === f.kind) &&
     (!f.need || p.need === f.need) && (!f.price || (f.price === 'under' ? p.price < 150000 : p.price >= 150000)) &&
     (!f.q || norm(p.name + ' ' + p.description).includes(norm(f.q))))
-  return page(req, res, 'Cửa hàng', ui.shop(options, f))
+  return page(req, res, "Store", ui.shop(options, f))
 })
 const related = p => p.related.map(product).filter(Boolean)
 app.get('/shop/:slug', (req, res) => {
@@ -207,9 +210,9 @@ app.get('/find-your-box', (req, res) => {
   const options = valid ? list().filter(suitable) : []
   const backup = { starter: 'daily', daily: 'starter', combo: 'daily' }
   const match = options.find(p => p.need === profile.need) || options.find(p => p.need === backup[profile.need])
-  return page(req, res, 'Tìm box phù hợp', ui.find(profile, valid, match))
+  return page(req, res, "Find your box", ui.find(profile, valid, match))
 })
-app.get('/guides', (req, res) => page(req, res, 'Cẩm nang', ui.guidesPage(articles())))
+app.get('/guides', (req, res) => page(req, res, "Handbook", ui.guidesPage(articles())))
 app.get('/guides/:slug', (req, res) => {
   const published = articles()
   const guide = published.find(g => g.slug === req.params.slug)
@@ -220,7 +223,7 @@ app.get('/guides/:slug', (req, res) => {
 })
 app.get('/product-guide/:slug', (req, res) => {
   const p = guidedProduct(req.params.slug)
-  return p ? page(req, res, 'Hướng dẫn ' + p.name, ui.productGuide(p, related(p))) : missing(req, res)
+  return p ? page(req, res, "Instructions " + p.name, ui.productGuide(p, related(p))) : missing(req, res)
 })
 app.get('/qr/:slug', async (req, res) => {
   const p = guidedProduct(req.params.slug)
@@ -229,16 +232,16 @@ app.get('/qr/:slug', async (req, res) => {
   const url = new URL('/product-guide/' + p.slug, base)
   return res.type('png').send(await QRCode.toBuffer(url.href, { width: 280, margin: 2 }))
 })
-app.get('/about', (req, res) => page(req, res, 'Về Paw&Box', ui.about(req.query.sent === '1')))
+app.get('/about', (req, res) => page(req, res, "About Paw&Box", ui.about(req.query.sent === '1')))
 app.post('/contact', (req, res) => {
   const form = fields(req.body || {}, 'name email message', 3000)
   if (!form.name || form.name.length > 120 || form.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || !form.message) {
-    return page(req, res, 'Liên hệ', ui.about(false, 'Hãy nhập tên, email hợp lệ và nội dung.', form), 400)
+    return page(req, res, "Contact", ui.about(false, "Please enter your name, valid email, and content.", form), 400)
   }
   db.prepare('INSERT INTO messages(name,email,message) VALUES (?,?,?)').run(form.name, form.email, form.message)
   return res.redirect(303, '/about?sent=1#lien-he')
 })
-app.get('/policies', (req, res) => page(req, res, 'Chính sách', ui.policies()))
+app.get('/policies', (req, res) => page(req, res, "Policy", ui.policies()))
 
 const wallet = req => req.user ? db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []
 const payment = (req, body) => {
@@ -257,7 +260,7 @@ const latestOrder = id => {
   const row = db.prepare('SELECT document FROM orders WHERE user_id=? ORDER BY rowid DESC LIMIT 1').get(id)
   return row ? JSON.parse(row.document) : {}
 }
-const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, 'Giao định kỳ',
+const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, "Subscriptions",
   ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
     req.user, accountLoginURL(subscriptionPath(form.slug || '')),
     wallet(req)), status)
@@ -313,15 +316,15 @@ app.post('/subscription', (req, res) => {
   const form = fields(req.body || {}, 'slug name phone interval policy address', 351)
   if (!req.user) return res.redirect(303, accountLoginURL(subscriptionPath(form.slug)))
   const pay = payment(req, req.body)
-  if (!pay) return renderSubscriptions(req, res, form, 'Hãy chọn phương thức thanh toán và thẻ hợp lệ.', 400)
+  if (!pay) return renderSubscriptions(req, res, form, "Please select a valid payment method and card.", 400)
   if (!form.name || form.name.length > 120 || form.phone.length > 20 || !validRefillPhone(form.phone) || !form.address || form.address.length > 350 ||
     !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
-    return renderSubscriptions(req, res, form, 'Hãy kiểm tra tên, số điện thoại, địa chỉ giao, chu kỳ và xác nhận điều kiện đăng ký.', 400)
+    return renderSubscriptions(req, res, form, "Please check your name, phone number, delivery address, period and confirm registration conditions.", 400)
   }
   const result = transaction(() => {
-    if (!isRecurring(product(form.slug))) return 'Chọn một sản phẩm đang có tùy chọn giao định kỳ.'
+    if (!isRecurring(product(form.slug))) return "Choose a product that has a recurring delivery option."
     const existing = db.prepare("SELECT code FROM subscriptions WHERE user_id=? AND slug=? AND status='requested'").get(req.user.id, form.slug)
-    if (existing) return 'Bạn đã có một đăng ký cho sản phẩm này. Hãy xem danh sách bên dưới để quản lý.'
+    if (existing) return "You already have a subscription for this product. See the list below for management."
     const code = 'SUB-' + randomBytes(6).toString('hex').toUpperCase()
     const interval = Number(form.interval)
     db.prepare("INSERT INTO subscriptions(code,sid,slug,name,email,interval_days,user_id,address,phone,next_at) VALUES (?,?,?,?,'',?,?,?,?,?)")
@@ -343,7 +346,7 @@ app.post('/subscription/edit', (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
   const { code, address, interval, phone } = fields(req.body || {}, 'code address interval phone', 351)
   if (!address || address.length > 350 || !Object.hasOwn(intervals, interval) || phone.length > 20 || !validRefillPhone(phone)) {
-    return renderSubscriptions(req, res, {}, 'Kiểm tra số điện thoại, địa chỉ giao và chu kỳ.', 400)
+    return renderSubscriptions(req, res, {}, "Check phone number, delivery address and period.", 400)
   }
   const days = Number(interval)
   const updated = db.prepare(`UPDATE subscriptions SET address=?,phone=?,
@@ -355,7 +358,7 @@ app.post('/subscription/edit', (req, res) => {
 
 app.get('/cart', (req, res) => {
   const cart = getCart(req.sid)
-  return page(req, res, 'Giỏ hàng', ui.cart(cart, totals(cart)))
+  return page(req, res, "Shopping cart", ui.cart(cart, totals(cart)))
 })
 app.post('/cart', (req, res) => {
   const { slug, action } = fields(req.body || {}, 'slug action')
@@ -365,11 +368,11 @@ app.post('/cart', (req, res) => {
     p = product(slug)
     const previous = db.prepare('SELECT quantity FROM carts WHERE sid=? AND slug=?').get(req.sid, slug)
     const next = action === 'add' ? (previous?.quantity || 0) + quantity : quantity
-    if (!['add','set','remove'].includes(action)) return 'Thao tác chưa hợp lệ.'
+    if (!['add','set','remove'].includes(action)) return "Invalid operation."
     if (action === 'remove' || (action === 'set' && quantity === 0)) {
       db.prepare('DELETE FROM carts WHERE sid=? AND slug=?').run(req.sid, slug)
     } else if (quantity === null || quantity < 1 || !p || next > p.stock || next > 99) {
-      return 'Số lượng vượt quá tồn kho hoặc sản phẩm đã ngừng bán.'
+      return "Quantity exceeds inventory or product has been discontinued."
     } else {
       db.prepare('INSERT INTO carts VALUES (?,?,?) ON CONFLICT(sid,slug) DO UPDATE SET quantity=excluded.quantity').run(req.sid, slug, next)
     }
@@ -378,14 +381,14 @@ app.post('/cart', (req, res) => {
   if (req.get('accept') === 'application/json') return res.status(error ? 400 : 200).json({ error, count: count(req.sid), name: p?.name })
   if (!error) return res.redirect(303, '/cart')
   const cart = getCart(req.sid)
-  return page(req, res, 'Giỏ hàng', ui.cart(cart, totals(cart), error), 400)
+  return page(req, res, "Shopping cart", ui.cart(cart, totals(cart), error), 400)
 })
 app.get('/checkout', (req, res) => {
   const cart = getCart(req.sid)
   if (!cart.length || !cart.every(available)) return res.redirect('/cart')
   const previous = req.user && latestOrder(req.user.id)
   const form = { name: previous?.name || req.user?.name, phone: previous?.phone, address: previous?.address }
-  return page(req, res, 'Đặt hàng', ui.checkout(cart, totals(cart), form, '', req.user, wallet(req)))
+  return page(req, res, "Order", ui.checkout(cart, totals(cart), form, '', req.user, wallet(req)))
 })
 app.post('/checkout', (req, res) => {
   const form = fields(req.body || {}, 'name phone address note policy', 1000)
@@ -411,13 +414,13 @@ app.post('/checkout', (req, res) => {
   })
   if (result.code) return res.redirect(303, '/order/' + result.code)
   if (!result.cart) return res.redirect(303, '/cart')
-  return page(req, res, 'Đặt hàng', ui.checkout(result.cart, result.summary, form, 'Hãy kiểm tra thông tin và xác nhận đã đọc chính sách.', req.user, wallet(req)), 400)
+  return page(req, res, "Order", ui.checkout(result.cart, result.summary, form, "Please check the information and confirm you have read the policy.", req.user, wallet(req)), 400)
 })
 const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
 app.get('/order/:code', (req, res) => {
   const row = db.prepare('SELECT * FROM orders WHERE code=? AND (user_id=? OR (user_id IS NULL AND sid=?))')
     .get(req.params.code, req.user?.id ?? null, req.sid)
-  return row ? page(req, res, 'Đã ghi nhận đơn', ui.order(readOrder(row), req.user)) : missing(req, res)
+  return row ? page(req, res, "Application received", ui.order(readOrder(row), req.user)) : missing(req, res)
 })
 accounts.mount(app, { page, ui, readOrder })
 
@@ -428,16 +431,16 @@ const authenticated = req => {
   return !!token && /^\d+$/.test(expires) && Number(expires) > Date.now() && equal(token, digest(expires))
 }
 const guard = (req, res, next) => authenticated(req) ? next() : res.redirect(303, '/admin/login')
-app.get('/admin/login', (req, res) => authenticated(req) ? res.redirect('/admin') : page(req, res, 'Đăng nhập quản trị', ui.login()))
+app.get('/admin/login', (req, res) => authenticated(req) ? res.redirect('/admin') : page(req, res, "Login admin", ui.login()))
 const loginAttempts = new Map()
 app.post('/admin/login', (req, res) => {
   const now = Date.now()
   for (const [ip, attempt] of loginAttempts) if (attempt.until <= now) loginAttempts.delete(ip)
   const attempt = loginAttempts.get(req.ip) || { count: 0, until: now + 600000 }
-  if (attempt.count >= 12) return page(req, res, 'Đăng nhập quản trị', ui.login('Vui lòng thử lại sau 10 phút.'), 429)
+  if (attempt.count >= 12) return page(req, res, "Login admin", ui.login("Please try again after 10 minutes."), 429)
   if (!equal(str(req.body?.password, 300), password)) {
     loginAttempts.set(req.ip, { ...attempt, count: attempt.count + 1 })
-    return page(req, res, 'Đăng nhập quản trị', ui.login('Mật khẩu chưa đúng.'), 401)
+    return page(req, res, "Login admin", ui.login("Password is not correct."), 401)
   }
   loginAttempts.delete(req.ip)
   const expires = String(now + 8 * 3600000)
@@ -451,13 +454,13 @@ app.post('/admin/logout', (req, res) => {
 const receiveImage = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 25, fieldSize: 64000 } }).single('imageFile')
 const imageUpload = (req, res, next) => receiveImage(req, res, error => {
   const file = req.file
-  if (error) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Không tải được ảnh. Chọn một ảnh JPG, PNG hoặc WebP tối đa 5 MB rồi thử lại.'), 400)
+  if (error) return page(req, res, "Photo is not valid", ui.notFound("Unable to load photo. Select a JPG, PNG or WebP image up to 5 MB and try again."), 400)
   if (file) {
     const b = file.buffer
     const extension = b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255 ? 'jpg'
       : b.length >= 8 && b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'png'
       : b.length >= 12 && b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP' ? 'webp' : ''
-    if (!extension || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) return page(req, res, 'Ảnh chưa hợp lệ', ui.notFound('Chỉ nhận ảnh JPG, PNG hoặc WebP tối đa 5 MB.'), 400)
+    if (!extension || !['image/jpeg','image/png','image/webp'].includes(file.mimetype)) return page(req, res, "Photo is not valid", ui.notFound("Only JPG, PNG or WebP images up to 5 MB are accepted."), 400)
     file.extension = extension
   }
   next()
@@ -489,7 +492,7 @@ const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adm
 app.get('/admin', guard, (_req, res) => res.redirect('/admin/products'))
 for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, (req, res) => admin(req, res, tab))
 const editProduct = (req, res, product, editing, error = '', status = 200) => page(req, res,
-  editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm', ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
+  editing ? "Repair products" : "Add products", ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
 app.get('/admin/products/new', guard, (req, res) => editProduct(req, res, {}, false))
 app.post('/admin/payment', guard, (req, res) => {
   const { type, code, state } = fields(req.body || {}, 'type code state')
@@ -501,7 +504,7 @@ app.post('/admin/payment', guard, (req, res) => {
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, type === 'order' ? '/admin/orders?saved=1' : '/admin/refills?saved=1')
 })
-app.get('/admin/guides/new', guard, (req, res) => page(req, res, 'Thêm bài viết',
+app.get('/admin/guides/new', guard, (req, res) => page(req, res, "Add articles",
   ui.adminShell('guides', ui.adminNewGuide(), false, '')))
 app.get('/admin/products/edit/:slug', guard, (req, res) => {
   const product = storedProduct(req.params.slug)
@@ -530,7 +533,7 @@ app.post('/admin/products', guard, imageUpload, (req, res) => {
     !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
     related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
     return editProduct(req, res, { ...p, price: b.price, stock: b.stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes' },
-      Boolean(previous), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh JPG/PNG/WebP, mã liên quan và bốn cột cho mỗi món.', 400)
+      Boolean(previous), "Check the group, usage period for food, JPG/PNG/WebP image, related code and four columns for each item.", 400)
   }
   if (req.file) p.image = storeImage(req.file, 'products/' + p.group)
   saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes',
@@ -542,7 +545,7 @@ app.post('/admin/guides', guard, imageUpload, (req, res) => {
   const g = { ...fields(b, 'slug title tag image summary', 600), content: str(b.content, 16000) }
   const previous = db.prepare('SELECT document FROM guides WHERE slug=?').get(g.slug)
   g.image = previous ? JSON.parse(previous.document).image : ''
-  if (!validSlug(g.slug) || Object.entries(g).some(([key,value]) => key !== 'image' && !value) || (!req.file && !validImage(g.image))) return admin(req, res, 'guides', 'Kiểm tra nội dung bài viết và ảnh JPG/PNG/WebP (bắt buộc khi thêm mới).', 400)
+  if (!validSlug(g.slug) || Object.entries(g).some(([key,value]) => key !== 'image' && !value) || (!req.file && !validImage(g.image))) return admin(req, res, 'guides', "Check the article content and JPG/PNG/WebP image (required when adding a new one).", 400)
   if (req.file) g.image = storeImage(req.file, 'guides')
   saveGuide({ ...g, active: b.active === 'yes' })
   return res.redirect(303, '/admin/guides?saved=1')
@@ -550,7 +553,7 @@ app.post('/admin/guides', guard, imageUpload, (req, res) => {
 app.post('/admin/orders', guard, (req, res) => {
   const b = fields(req.body || {}, 'code status')
   if (!Object.hasOwn(ui.orderStates, b.status) || !db.prepare('UPDATE orders SET status=? WHERE code=?').run(b.status, b.code).changes) {
-    return admin(req, res, 'orders', 'Không tìm thấy đơn hoặc trạng thái chưa hợp lệ.', 400)
+    return admin(req, res, 'orders', "Application not found or status not valid.", 400)
   }
   return res.redirect(303, '/admin/orders?saved=1')
 })
@@ -558,7 +561,7 @@ app.use((req, res) => missing(req, res))
 app.use((error, req, res, next) => {
   console.error(error)
   if (res.headersSent) return next(error)
-  return page(req, res, 'Có lỗi xảy ra', ui.notFound('Trang gặp sự cố. Vui lòng thử lại.'), error.status || 500)
+  return page(req, res, "An error occurred", ui.notFound("The page encountered a problem. Please try again."), error.status || 500)
 })
 app.listen(port, host, () => {
   console.log('Paw&Box: http://' + host + ':' + port)

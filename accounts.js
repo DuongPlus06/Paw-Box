@@ -121,11 +121,11 @@ export function createAccounts(db, transaction, publicOrigin) {
 
   function mount(app, { page, ui, readOrder }) {
     const authPage = (req, res, mode, form = {}, message = '', status = 200) =>
-      page(req, res, mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập', ui.accountAuth(mode, form, message, providers), status)
+      page(req, res, mode === 'register' ? "Create an account" : "Sign in", ui.accountAuth(mode, form, message, providers), status)
     const errorMessages = {
-      oauth: 'Kết nối chưa hoàn tất. Vui lòng thử lại hoặc đăng nhập bằng email.',
-      duplicate: 'Email này đã có tài khoản. Hãy đăng nhập rồi liên kết trong trang tài khoản.',
-      linked: 'Tài khoản mạng xã hội này đã liên kết với một tài khoản Paw&Box khác.'
+      oauth: "Connection not completed. Please try again or log in with email.",
+      duplicate: "This email already has an account. Please log in and link in your account page.",
+      linked: "This social media account is linked to another Paw&Box account."
     }
     const routeAuth = mode => (req, res) => {
       if (req.user) return res.redirect(returnTo(req.query.next))
@@ -139,9 +139,9 @@ export function createAccounts(db, transaction, publicOrigin) {
       const b = req.body || {}
       const form = { name: value(b.name, 121), email: emailValue(b.email), next: returnTo(b.next) }
       const password = typeof b.password === 'string' ? b.password : ''
-      if (!limit('register:' + req.ip)) return authPage(req, res, 'register', form, 'Hãy thử lại sau 15 phút.', 429)
+      if (!limit('register:' + req.ip)) return authPage(req, res, 'register', form, "Try again after 15 minutes.", 429)
       if (!form.name || form.name.length > 120 || !validEmail(form.email) || password.length < 10 || password.length > 128) {
-        return authPage(req, res, 'register', form, 'Nhập tên, email hợp lệ và mật khẩu từ 10 đến 128 ký tự.', 400)
+        return authPage(req, res, 'register', form, "Enter your name, valid email, and password between 10 and 128 characters.", 400)
       }
       const salt = randomBytes(24).toString('hex')
       const calculated = await digestPassword(password, salt)
@@ -149,7 +149,7 @@ export function createAccounts(db, transaction, publicOrigin) {
         if (accountByEmail.get(form.email)) return null
         return insertAccount.run(form.name, form.email, salt, calculated.toString('hex')).lastInsertRowid
       })
-      if (!result) return authPage(req, res, 'register', form, 'Email này đã được sử dụng. Hãy đăng nhập để tiếp tục.', 409)
+      if (!result) return authPage(req, res, 'register', form, "This email is already in use. Please log in to continue.", 409)
       signIn(req, res, result)
       return res.redirect(303, form.next)
     })
@@ -159,7 +159,7 @@ export function createAccounts(db, transaction, publicOrigin) {
       const form = { email: emailValue(b.email), next: returnTo(b.next) }
       const password = typeof b.password === 'string' ? b.password : ''
       const limitKey = 'login:' + req.ip
-      if (!limit(limitKey)) return authPage(req, res, 'login', form, 'Hãy thử lại sau 15 phút.', 429)
+      if (!limit(limitKey)) return authPage(req, res, 'login', form, "Try again after 15 minutes.", 429)
       const account = validEmail(form.email) ? accountByEmail.get(form.email) : undefined
       if (password.length >= 10 && password.length <= 128) {
         const calculated = await digestPassword(password, account?.salt || '0'.repeat(48))
@@ -169,7 +169,7 @@ export function createAccounts(db, transaction, publicOrigin) {
           return res.redirect(303, form.next)
         }
       }
-      return authPage(req, res, 'login', form, 'Email hoặc mật khẩu chưa đúng.', 401)
+      return authPage(req, res, 'login', form, "Email or password is incorrect.", 401)
     })
     app.post('/account/logout', (req, res) => {
       if (req.accountToken) dropSession.run(hash(req.accountToken))
@@ -182,18 +182,18 @@ export function createAccounts(db, transaction, publicOrigin) {
       const orders = db.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created DESC,rowid DESC').all(req.user.id).map(readOrder)
       const connected = new Set(identities.all(req.user.id).map(row => row.provider))
       const error = Object.hasOwn(errorMessages, req.query.error) ? errorMessages[req.query.error] : ''
-      return page(req, res, 'Tài khoản của bạn', ui.account(req.user, orders, providers, connected, error, req.query.linked === '1'))
+      return page(req, res, "Your account", ui.account(req.user, orders, providers, connected, error, req.query.linked === '1'))
     })
     const settings = (req, res, error = '', status = 200) => {
       const account = db.prepare('SELECT name,password_hash FROM accounts WHERE id=?').get(req.user.id)
       const cards = db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id)
-      return page(req, res, 'Cài đặt tài khoản', ui.accountSettings(account.name, Boolean(account.password_hash), req.query.saved, error, cards), status)
+      return page(req, res, "Account settings", ui.accountSettings(account.name, Boolean(account.password_hash), req.query.saved, error, cards), status)
     }
     app.get('/account/settings', (req, res) => req.user ? settings(req, res) : res.redirect(accountLoginURL('/account/settings')))
     app.post('/account/settings/name', (req, res) => {
       if (!req.user) return res.redirect(303, accountLoginURL('/account/settings'))
       const name = value(req.body?.name, 121)
-      if (!name || name.length > 120) return settings(req, res, 'Nhập tên từ 1 đến 120 ký tự.', 400)
+      if (!name || name.length > 120) return settings(req, res, "Enter a name from 1 to 120 characters.", 400)
       db.prepare('UPDATE accounts SET name=? WHERE id=?').run(name, req.user.id)
       return res.redirect(303, '/account/settings?saved=name')
     })
@@ -202,14 +202,14 @@ export function createAccounts(db, transaction, publicOrigin) {
       const { current, password, confirmation } = req.body || {}
       if (typeof current !== 'string' || current.length > 128 || typeof password !== 'string' ||
           password.length < 10 || password.length > 128 || password !== confirmation || current === password) {
-        return settings(req, res, 'Mật khẩu mới phải khác mật khẩu hiện tại, dài từ 10 đến 128 ký tự và khớp phần xác nhận.', 400)
+        return settings(req, res, "The new password must be different from the current password, be between 10 and 128 characters long, and match the confirmation part.", 400)
       }
-      if (!limit('password:' + req.user.id)) return settings(req, res, 'Hãy thử lại sau 15 phút.', 429)
+      if (!limit('password:' + req.user.id)) return settings(req, res, "Try again after 15 minutes.", 429)
       const account = db.prepare('SELECT salt,password_hash FROM accounts WHERE id=?').get(req.user.id)
-      if (!account.password_hash) return settings(req, res, 'Hãy quản lý mật khẩu tại Google hoặc Facebook.', 400)
+      if (!account.password_hash) return settings(req, res, "Manage your passwords at Google or Facebook.", 400)
       const previous = await digestPassword(current, account.salt)
       if (!timingSafeEqual(previous, Buffer.from(account.password_hash, 'hex'))) {
-        return settings(req, res, 'Mật khẩu hiện tại chưa đúng.', 400)
+        return settings(req, res, "The current password is not correct.", 400)
       }
       const salt = randomBytes(24).toString('hex')
       const next = (await digestPassword(password, salt)).toString('hex')
@@ -221,7 +221,7 @@ export function createAccounts(db, transaction, publicOrigin) {
           .run(req.user.id, hash(req.accountToken))
         return Boolean(result.changes)
       })
-      if (!updated) return settings(req, res, 'Phiên đăng nhập hoặc mật khẩu đã thay đổi. Vui lòng đăng nhập lại.', 409)
+      if (!updated) return settings(req, res, "Login session or password has changed. Please log in again.", 409)
       attempts.delete('password:' + req.user.id)
       return res.redirect(303, '/account/settings?saved=password')
     })
