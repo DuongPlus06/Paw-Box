@@ -10,7 +10,7 @@ Mở PowerShell trong thư mục dự án và chạy:
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-Mở [cửa hàng](http://127.0.0.1:3000/) hoặc [trang quản trị](http://127.0.0.1:3000/admin). Lần chạy đầu tạo cơ sở dữ liệu mẫu tại `data/pawbox.sqlite` và mật khẩu quản trị ngẫu nhiên tại `data/admin-password.txt`. Bạn cũng có thể đặt biến môi trường `ADMIN_PASSWORD` trước khi khởi động.
+Mở [cửa hàng](http://127.0.0.1:3000/) hoặc [trang quản trị](http://127.0.0.1:3000/admin). Lần chạy đầu tạo cơ sở dữ liệu tại `data/pawbox.sqlite` và mật khẩu quản trị ngẫu nhiên tại `data/admin-password.txt`. Bạn cũng có thể đặt biến môi trường `ADMIN_PASSWORD` trước khi khởi động.
 
 Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start`. Máy chủ mặc định lắng nghe tại `127.0.0.1:3000`. Biến `PORT` đổi cổng, `HOST` đổi địa chỉ lắng nghe và `PAWBOX_DATA` đổi thư mục dữ liệu.
 
@@ -25,7 +25,7 @@ Trên máy khác đã có Node.js 24 trở lên, dùng `npm ci` rồi `npm start
 - Đặt hàng chỉ ghi nhận đơn và cập nhật tồn kho demo. Dùng thông tin nhận hàng mẫu khi thử. Phí giao hàng demo là 30.000 ₫ và miễn phí từ 350.000 ₫.
 - Quản trị viên có thể thêm, chỉnh sửa hoặc ẩn sản phẩm và bài viết, chỉnh giá và tồn kho, xem phản hồi và cập nhật trạng thái đơn. Ảnh sản phẩm đặt trong `public/images` và được tham chiếu bằng đường dẫn như `/images/products/food/starter.jpg`.
 - [Giao định kỳ](http://127.0.0.1:3000/subscription) lưu yêu cầu mỗi 2 hoặc 4 tuần cho hộp bữa ăn hoặc refill theo loài. Khách chỉnh địa chỉ, đổi chu kỳ hoặc hủy trong tài khoản. Quản trị viên xem yêu cầu trong mục Đăng ký định kỳ.
-- Khi nâng cấp từ danh mục cũ, SQLite thêm các sản phẩm mới một lần và ẩn bốn box chăm sóc cũ khỏi cửa hàng. Hướng dẫn QR cũ và lịch sử đơn vẫn truy cập được.
+- Cơ sở dữ liệu mới có danh mục và cẩm nang trống. Thêm nội dung qua trang quản trị.
 - Mã QR tải được trên trang hướng dẫn của từng sản phẩm. Đặt `PUBLIC_URL` thành địa chỉ gốc mà thiết bị quét truy cập được trước khi tải mã để in hoặc chia sẻ. Khi thử qua mạng nội bộ, đặt thêm `HOST=0.0.0.0` và dùng địa chỉ IP nội bộ trong `PUBLIC_URL`. Mã tạo với cấu hình mặc định dẫn đến máy đang chạy website.
 - Ảnh, cấu hình sản phẩm, tồn kho và giá là dữ liệu minh họa. Thông tin thành phần và điều kiện giao dịch cần được xác nhận trước khi mở bán.
 

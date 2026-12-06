@@ -7,15 +7,10 @@ import { createCipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:c
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { products, guides, needs } from './catalog.js'
-import { guidePosts } from './guide-posts.js'
+import { needs, catalogGroups, foodStages, groupOf, intervals, isRecurring } from './catalog.js'
 import { campaignPrice, christmas, christmasProduct, christmasStatus } from './campaigns.js'
 import { accountLoginURL, createAccounts, migrateAccounts } from './accounts.js'
-import {
-  catalogGroups, foodStages, groupOf, intervals, isRecurring, legacyBoxes, migrateCatalogExpansion, migrateFoodPackaging, newProducts
-} from './food-catalog.js'
 import * as ui from './views.js'
-import { photoCatalog } from './photo-catalog.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
@@ -61,10 +56,6 @@ const transaction = fn => {
   }
 }
 transaction(() => {
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('seed-1')").run().changes) {
-    products.forEach(p => saveProduct({ ...p, active: true }))
-    guides.forEach(g => saveGuide({ ...g, active: true }))
-  }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('organized-images-1')").run().changes) {
     for (const [table, key] of [['catalog','slug'], ['guides','slug'], ['orders','code']]) {
       const update = db.prepare('UPDATE ' + table + ' SET document=? WHERE ' + key + '=?')
@@ -75,49 +66,6 @@ transaction(() => {
         return value
       }
       for (const row of db.prepare('SELECT * FROM ' + table).all()) update.run(JSON.stringify(migrate(JSON.parse(row.document))), row[key])
-    }
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-images-1')").run().changes) {
-    const update = db.prepare("UPDATE guides SET document=json_set(document,'$.image',?) WHERE slug=? AND json_extract(document,'$.image')=?")
-    const previous = { 'nhung-ngay-dau': '/images/site/hero.jpg', 've-sinh-can-ho': '/images/products/supplies/clean.jpg', 'chon-do-choi': '/images/products/supplies/play.jpg' }
-    for (const guide of guides) update.run(guide.image, guide.slug, previous[guide.slug])
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('guide-posts-1')").run().changes) {
-    const insert = db.prepare('INSERT OR IGNORE INTO guides VALUES (?,?)')
-    const find = db.prepare('SELECT document FROM guides WHERE slug=?')
-    const original = new Map(guides.map(guide => [guide.slug, guide]))
-    for (const post of guidePosts) {
-      const previous = original.get(post.slug)
-      if (!previous) {
-        insert.run(post.slug, JSON.stringify({ ...post, active: true }))
-        continue
-      }
-      const row = find.get(post.slug)
-      if (!row) continue
-      const guide = JSON.parse(row.document)
-      if (guide.content === previous.content) {
-        guide.content = post.content
-        if (guide.summary === previous.summary) guide.summary = post.summary
-        saveGuide(guide)
-      }
-    }
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('food-catalog-1')").run().changes) {
-    const add = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
-    for (const { stock, ...p } of newProducts) add.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
-    const archive = db.prepare("UPDATE catalog SET document=json_set(document,'$.active',json('false'),'$.legacy',json('true')) WHERE slug=?")
-    for (const slug of legacyBoxes) archive.run(slug)
-  }
-  migrateFoodPackaging(db)
-  migrateCatalogExpansion(db)
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('photo-catalog-1')").run().changes) {
-    const insert = db.prepare('INSERT OR IGNORE INTO catalog VALUES (?,?,?)')
-    for (const { stock, ...p } of photoCatalog) insert.run(p.slug, JSON.stringify({ ...p, active: true }), stock)
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('photo-catalog-copy-2')").run().changes) {
-    const update = db.prepare('UPDATE catalog SET document=json_patch(document, ?) WHERE slug=?')
-    for (const { slug, name, species, description, items, caution } of photoCatalog) {
-      update.run(JSON.stringify({ name, species, description, items, caution }), slug)
     }
   }
   migrateAccounts(db)
@@ -559,7 +507,17 @@ app.get('/admin/products/edit/:slug', guard, (req, res) => {
 app.post('/admin/products', guard, imageUpload, (req, res) => {
   const b = req.body || {}
   const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
-  p.image = storedProduct(p.slug)?.image || ''
+  const previous = storedProduct(p.slug)
+  p.image = previous?.image || ''
+  const detailFields = ['detail_description', 'detail_ingredients', 'detail_care']
+  if (detailFields.some(key => Object.hasOwn(b, key))) {
+    const description = str(b.detail_description, 4000)
+    const care = str(b.detail_care, 4000)
+    const ingredients = str(b.detail_ingredients, 4000).split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+    if (description || care || ingredients.length) p.details = { description, care, ingredients }
+  } else if (previous?.details) {
+    p.details = previous.details
+  }
   const price = int(b.price, 100000000), stock = int(b.stock, 100000)
   const items = str(b.items, 16000).split(/\r?\n/).map(line => line.split('|').map(part => part.trim())).filter(parts => parts.some(Boolean))
   const related = [...new Set(str(b.related, 2000).split(',').map(value => value.trim()).filter(Boolean))]
@@ -569,10 +527,9 @@ app.post('/admin/products', guard, imageUpload, (req, res) => {
     !items.length || items.some(parts => parts.length !== 4 || parts.some(part => !part)) ||
     related.some(slug => slug === p.slug || !db.prepare('SELECT slug FROM catalog WHERE slug=?').get(slug))) {
     return editProduct(req, res, { ...p, price: b.price, stock: b.stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes' },
-      Boolean(storedProduct(p.slug)), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh JPG/PNG/WebP, mã liên quan và bốn cột cho mỗi món.', 400)
+      Boolean(previous), 'Kiểm tra nhóm, giai đoạn sử dụng cho đồ ăn, ảnh JPG/PNG/WebP, mã liên quan và bốn cột cho mỗi món.', 400)
   }
   if (req.file) p.image = storeImage(req.file, 'products/' + p.group)
-  const previous = storedProduct(p.slug)
   saveProduct({ ...p, price, stock, items, related, active: b.active === 'yes', recurring: b.recurring === 'yes',
     legacy: previous?.legacy === true, extraImage: previous?.extraImage })
   return res.redirect(303, '/admin/products?saved=1')
