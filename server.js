@@ -92,6 +92,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('payment-methods-1')").run().changes) {
     db.exec("ALTER TABLE subscriptions ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cod'; ALTER TABLE subscriptions ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'pending';")
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('catalog-and-guides-import-1')").run().changes) {
+    db.exec(readFileSync(resolve(root, 'migrations', 'import-catalog-and-guides.sql'), 'utf8'))
+  }
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
