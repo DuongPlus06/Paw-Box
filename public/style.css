@@ -581,5 +581,5 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 }
 
 .bank-transfer { text-align: left; margin-top: 24px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
-.bank-qr { display: block; position: relative; overflow: hidden; width: min(100%, 360px); aspect-ratio: 864 / 620; margin: 16px auto; }
-.bank-qr img { position: absolute; top: -61%; left: 0; width: 100%; max-width: none; height: auto; }
+.bank-qr { display: block; width: min(100%, 360px); margin: 16px auto; }
+.bank-qr img { display: block; width: 100%; height: auto; }

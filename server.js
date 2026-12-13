@@ -418,6 +418,26 @@ app.post('/checkout', (req, res) => {
   return page(req, res, "Order", ui.checkout(result.cart, result.summary, form, "Please check the information and confirm you have read the policy.", req.user, wallet(req)), 400)
 })
 const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
+app.get('/order/:code/payment-qr', async (req, res) => {
+  const row = db.prepare('SELECT * FROM orders WHERE code=? AND (user_id=? OR (user_id IS NULL AND sid=?))')
+    .get(req.params.code, req.user?.id ?? null, req.sid)
+  if (!row) return missing(req, res)
+  const order = readOrder(row)
+  if (order.payment_method !== 'bank' || order.payment_status === 'paid') return res.sendStatus(404)
+  const field = (id, value) => id + String(Buffer.byteLength(value)).padStart(2, '0') + value
+  const recipient = field('00', '970407') + field('01', '19040109946012')
+  const merchant = field('00', 'A000000727') + field('01', recipient) + field('02', 'QRIBFTTA')
+  const payload = field('00', '01') + field('01', '12') + field('38', merchant) + field('53', '704') +
+    field('54', String(order.total)) + field('58', 'VN') + field('62', field('08', order.code)) + '6304'
+  let crc = 0xffff
+  for (const byte of Buffer.from(payload)) {
+    crc ^= byte << 8
+    for (let bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0)) & 0xffff
+  }
+  const image = await QRCode.toBuffer(payload + crc.toString(16).toUpperCase().padStart(4, '0'), { width: 480, margin: 4, errorCorrectionLevel: 'M' })
+  res.set('Content-Disposition', (req.query.download === '1' ? 'attachment' : 'inline') + '; filename="' + order.code + '-payment.png"')
+  return res.type('png').send(image)
+})
 app.get('/order/:code', (req, res) => {
   const row = db.prepare('SELECT * FROM orders WHERE code=? AND (user_id=? OR (user_id IS NULL AND sid=?))')
     .get(req.params.code, req.user?.id ?? null, req.sid)
