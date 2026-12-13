@@ -248,6 +248,7 @@ const payment = (req, body) => {
   const method = str(body?.payment_method) || 'cod'
   const card = str(body?.payment_card)
   if (method === 'cod') return { payment_method: 'cod', payment_status: 'pending' }
+  if (method === 'bank') return { payment_method: 'bank', payment_status: 'pending' }
   if (method !== 'card' || !Object.hasOwn(ui.demoCardTypes, card)) return null
   if (req.user && !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=? AND card_id=?').get(req.user.id, card)) return null
   return { payment_method: 'card', payment_status: 'pending', card_label: ui.demoCardTypes[card].label }

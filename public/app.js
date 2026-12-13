@@ -37,7 +37,11 @@ if (cardForm) {
   }
   const showCards = () => {
     const card = choices?.querySelector('[name="payment_method"]:checked')?.value === 'card'
-    if (choices) choices.querySelector('[data-payment-cards]').hidden = !card
+    if (choices) {
+      choices.querySelector('[data-payment-cards]').hidden = !card
+      const bank = choices.querySelector('[data-payment-bank]')
+      if (bank) bank.hidden = choices.querySelector('[name="payment_method"]:checked')?.value !== 'bank'
+    }
   }
   choices?.addEventListener('change', event => {
     showCards()
