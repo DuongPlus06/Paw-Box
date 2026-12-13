@@ -580,32 +580,22 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
 
-.bank-transfer { text-align: left; margin-top: 24px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
-.bank-qr { display: block; width: min(100%, 360px); margin: 16px auto; }
+.bank-transfer { width: min(100%, 340px); margin: 24px auto; padding: 18px; text-align: center; background: var(--sage); border: 1px solid var(--line); border-radius: 16px; }
+.bank-transfer h2 { margin: 0 0 12px; font-size: 19px; }
+.transfer-card { width: min(100%, 250px); margin: 0 auto; padding: 14px 14px 10px; background: #fff; border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 3px 12px #26382b12; }
+.transfer-bank-name { color: var(--green); font: 800 14px/1.2 var(--sans); letter-spacing: -.4px; }
+.bank-qr { display: block; width: 100%; margin: 6px auto 0; }
 .bank-qr img { display: block; width: 100%; height: auto; }
-
-.bank-transfer { text-align: center; margin: 28px 0; padding: 28px 18px; background: #faf7f5; border: 1px solid #eee5df; border-radius: 20px; }
-.bank-transfer-heading h2 { margin: 0 0 6px; font-size: 22px; }
-.bank-transfer-heading p { margin: 0 0 22px; color: #69615d; font-size: 14px; }
-.transfer-card { max-width: 400px; margin: 0 auto; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 36px #35231a14; border: 1px solid #eee8e4; }
-.transfer-card-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; border-top: 5px solid #ed1c24; border-bottom: 1px solid #f1eeec; }
-.transfer-bank-name { font: 800 clamp(15px, 4vw, 20px)/1.2 Arial, sans-serif; letter-spacing: -.6px; color: #181818; white-space: nowrap; }
-.transfer-bank-name > span { color: #e51c28; }
-.transfer-secure { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: #8b353a; background: #fff1f1; border-radius: 20px; padding: 5px 8px; }
-.transfer-recipient { padding: 22px 20px 0; }
-.transfer-recipient > span { display: block; color: #777; font-size: 12px; margin-bottom: 7px; }
-.transfer-recipient strong { display: block; font-size: 17px; color: #242424; letter-spacing: .4px; }
-.transfer-recipient p { margin: 5px 0 0; color: #6a6260; font-size: 14px; letter-spacing: 1px; }
-.bank-qr { display: block; width: min(100% - 40px, 300px); margin: 16px auto 0; background: #fff; border: 1px solid #f1eeec; border-radius: 12px; overflow: hidden; }
-.bank-qr img { display: block; width: 100%; height: auto; }
-.transfer-qr-caption { margin: 10px 16px 20px; color: #777; font-size: 11px; }
-.transfer-details { margin: 0 20px 20px; padding: 16px; background: #fff5f4; border-radius: 12px; text-align: left; }
-.transfer-details > div { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
-.transfer-details > div + div { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0ddda; }
-.transfer-details dt { font-size: 12px; color: #78615f; }
-.transfer-details dd { margin: 0; color: #332422; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
-.transfer-details .transfer-amount { font-size: 23px; color: #d8202b; }
-.transfer-card-footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #faf9f8; border-top: 1px solid #f1eeec; color: #79716d; font-size: 11px; }
-.transfer-download { margin: 22px auto 0; }
-.transfer-note { max-width: 400px; margin: 14px auto 0; color: #777; font-size: 12px; line-height: 1.6; }
-@media (max-width: 420px) { .transfer-card-brand { padding: 16px 12px; } .transfer-secure { font-size: 9px; letter-spacing: 0; } .transfer-details { margin: 0 12px 16px; padding: 12px; } }
+.transfer-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--green); font-size: 10px; }
+.transfer-card-footer strong { font-size: 14px; }
+.transfer-recipient { margin: 12px 0; font-size: 12px; line-height: 1.5; }
+.transfer-recipient strong, .transfer-recipient span { display: block; }
+.transfer-recipient span { color: var(--muted); font-size: 11px; letter-spacing: .5px; margin-top: 2px; }
+.transfer-details { margin: 0; padding: 10px 12px; background: var(--paper); border-radius: 10px; text-align: left; }
+.transfer-details > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.transfer-details > div + div { margin-top: 5px; }
+.transfer-details dt { font-size: 11px; color: var(--muted); }
+.transfer-details dd { margin: 0; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.transfer-details .transfer-amount { font-size: 18px; color: var(--green); font-weight: 700; }
+.transfer-download { display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 600; }
+.transfer-note { margin: 8px 0 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
