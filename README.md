@@ -71,3 +71,9 @@ Trong **Tài khoản → Cài đặt tài khoản**, khách có thể sửa tên
 Ảnh được phân loại trong `public/images`: `products/food` (đồ ăn), `products/supplies` (phụ kiện), `guides` (cẩm nang), `banners` và `site` (giao diện). Máy chủ tự chuyển các đường dẫn cũ trong SQLite khi khởi động.
 
 Trong admin, thêm/sửa sản phẩm hoặc bài viết bằng cách chọn ảnh JPG, PNG hay WebP tối đa 5 MB. Khi sửa, để trống để giữ ảnh cũ. Ảnh mới được đặt tên ngẫu nhiên và lưu tại `<PAWBOX_DATA>/uploads/products/<nhóm>` hoặc `<PAWBOX_DATA>/uploads/guides`, phục vụ qua `/images/uploads/`. Thư mục này nằm cùng vùng dữ liệu SQLite; khi sao lưu hoặc triển khai cần giữ cả thư mục dữ liệu trên Volume.
+
+## AI shop assistant
+
+Set `OPENAI_API_KEY` in Railway service Variables to enable the assistant. For local development it can be placed in `data/.env`, which is ignored by Git. `OPENAI_CHAT_MODEL` optionally overrides the default `gpt-6.1-terra`. API requests are billable on the connected OpenAI account.
+
+The assistant receives public catalog and policy information plus the customer's chat messages. It has no access to account records or order details. Conversation context is held in server memory for 15 minutes. The API uses `store: false`. An instruction and structured response gate restrict replies to Paw&Box topics, but model classification is probabilistic and should be verified against real off-topic prompts before launch. The service limits requests to eight per IP per minute and six concurrent requests per server process.

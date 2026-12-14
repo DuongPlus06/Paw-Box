@@ -4,17 +4,20 @@ import express from 'express'
 import QRCode from 'qrcode'
 import { DatabaseSync } from 'node:sqlite'
 import { createCipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { loadEnvFile } from 'node:process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { needs, catalogGroups, foodStages, groupOf, intervals, isRecurring } from './catalog.js'
 import { campaignPrice, christmas, christmasProduct, christmasStatus } from './campaigns.js'
 import { accountLoginURL, createAccounts, migrateAccounts } from './accounts.js'
 import * as ui from './views.js'
+import { mountChat } from './chatbot.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
 const data = resolve(process.env.PAWBOX_DATA || process.env.RAILWAY_VOLUME_MOUNT_PATH || resolve(root, 'data'))
+if (existsSync(resolve(data, '.env'))) loadEnvFile(resolve(data, '.env'))
 const port = Number(process.env.PORT || (railway ? '8080' : '3000'))
 const host = process.env.HOST || (railway ? '0.0.0.0' : '127.0.0.1')
 const publicDomain = process.env.RAILWAY_PUBLIC_DOMAIN
@@ -171,6 +174,14 @@ const int = (value, max) => typeof value === 'string' && /^\d+$/.test(value) && 
 const validSlug = value => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
 const validImage = value => /^\/images\/(?:[a-z0-9-]+\/)*[\w-]+\.(jpg|png|webp)$/.test(value)
 const fields = (body, keys, max = 200) => Object.fromEntries(keys.split(' ').map(key => [key, str(body[key], max)]))
+
+mountChat(app, { products: list, policies: {
+  published_policy_text: ui.policies().replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 10000),
+  shipping: { fee_VND: 30000, free_from_VND: 350000 },
+  payments: 'COD is paid on receipt. Bank transfer uses Techcombank QR with the order total and order code. The store manually confirms receipt. Card payments are demo only.',
+  subscriptions: 'Eligible products offer 14 or 28 day delivery cycles. Sign in to create, edit or cancel a subscription.',
+  account: 'Register or sign in via /account/login. Use /account/settings for account settings. View purchase history at /account.'
+} })
 
 app.get('/', (req, res) => {
   const now = Date.now()

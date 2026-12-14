@@ -255,3 +255,66 @@ for (const input of document.querySelectorAll('[data-image-upload]')) {
     preview.hidden = !preview.getAttribute('src')
   })
 }
+
+const shopChat = document.querySelector('#shop-chat')
+if (shopChat) {
+  const toggle = document.querySelector('[data-chat-toggle]')
+  const form = shopChat.querySelector('[data-chat-form]')
+  const input = form.elements.message
+  const log = shopChat.querySelector('[data-chat-messages]')
+  let busy = false
+  const setOpen = open => {
+    shopChat.hidden = !open
+    toggle.setAttribute('aria-expanded', String(open))
+    if (open) input.focus()
+    else toggle.focus()
+  }
+  toggle.addEventListener('click', () => setOpen(shopChat.hidden))
+  shopChat.querySelector('[data-chat-close]').addEventListener('click', () => setOpen(false))
+  shopChat.addEventListener('keydown', event => { if (event.key === 'Escape') setOpen(false) })
+  const addMessage = (text, customer = false) => {
+    const bubble = document.createElement('p')
+    bubble.className = 'chat-bubble' + (customer ? ' chat-customer' : '')
+    bubble.textContent = text
+    log.append(bubble)
+    while (log.children.length > 24) log.firstElementChild.remove()
+    log.scrollTop = log.scrollHeight
+    return bubble
+  }
+  async function send(message) {
+    if (busy || !message.trim()) return
+    busy = true
+    addMessage(message, true)
+    input.value = ''
+    form.querySelector('button').disabled = true
+    const pending = addMessage('Thinking…')
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST', body: new URLSearchParams({ message }),
+        headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(35000)
+      })
+      const result = await response.json()
+      pending.textContent = response.ok ? result.answer : result.error || 'Please try again shortly.'
+      if (response.ok && Array.isArray(result.sources)) {
+        for (const source of result.sources) {
+          if (typeof source.href !== 'string' || !/^\/(shop\/[a-z0-9-]+|policies|subscription|about#lien-he)$/.test(source.href)) continue
+          const link = document.createElement('a')
+          link.href = source.href
+          link.textContent = source.title
+          pending.append(document.createElement('br'), link)
+        }
+      }
+    } catch {
+      pending.textContent = 'Unable to connect. Please try again or contact the store.'
+    } finally {
+      busy = false
+      form.querySelector('button').disabled = false
+      log.scrollTop = log.scrollHeight
+      if (!shopChat.hidden) input.focus()
+    }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); void send(input.value) })
+  shopChat.querySelectorAll('[data-chat-prompt]').forEach(button => {
+    button.addEventListener('click', () => { void send(button.dataset.chatPrompt) })
+  })
+}
