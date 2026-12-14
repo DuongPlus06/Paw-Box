@@ -101,6 +101,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('english-storefront-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'english-storefront.sql'), 'utf8'))
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('storefront-copy-1')").run().changes) {
+    db.exec(readFileSync(resolve(root, 'migrations', 'storefront-copy.sql'), 'utf8'))
+  }
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
