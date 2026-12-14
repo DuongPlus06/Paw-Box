@@ -291,10 +291,28 @@ if (shopChat) {
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', body: new URLSearchParams({ message }),
-        headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(35000)
+        headers: { Accept: 'text/event-stream' }, signal: AbortSignal.timeout(65000)
       })
-      const result = await response.json()
-      pending.textContent = response.ok ? result.answer : result.error || 'Please try again shortly.'
+      let result
+      if (!response.ok) {
+        result = await response.json()
+        pending.textContent = result.error || 'Please try again shortly.'
+      } else {
+        const { readEvents } = await import('/chat-stream.js?v=1')
+        let completed = false
+        for await (const data of readEvents(response.body)) {
+          const event = JSON.parse(data)
+          if (event.type === 'text') pending.textContent = event.text
+          if (event.type === 'error') throw new Error('Chat interrupted')
+          if (event.type === 'done') {
+            result = event
+            pending.textContent = event.answer
+            completed = true
+          }
+          log.scrollTop = log.scrollHeight
+        }
+        if (!completed) throw new Error('Chat interrupted')
+      }
       if (response.ok && Array.isArray(result.sources)) {
         for (const source of result.sources) {
           if (typeof source.href !== 'string' || !/^\/(shop\/[a-z0-9-]+|policies|subscription|about#lien-he)$/.test(source.href)) continue
