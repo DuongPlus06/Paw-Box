@@ -626,3 +626,13 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .chat-product > span { min-width: 0; }
 .chat-source strong { display: block; font-weight: 600; }
 .chat-source small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+
+.contact-shortcuts { position: fixed; right: 20px; bottom: 82px; z-index: 80; display: flex; flex-direction: column; gap: 10px; }
+.contact-circle { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--paper); color: var(--green); border: 1px solid var(--line); box-shadow: 0 4px 14px #26382b22; text-decoration: none; transition: background .15s, transform .15s; }
+.contact-circle:hover { background: var(--sage); transform: translateY(-2px); }
+.contact-circle:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.contact-zalo span { font-size: 13px; font-weight: 800; letter-spacing: -.5px; }
+.contact-phone { background: var(--green); color: var(--paper); }
+.contact-phone:hover { background: var(--green-hover); color: var(--paper); }
+body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; pointer-events: none; }
+@media (max-width: 480px) { .contact-shortcuts { right: 12px; bottom: 78px; } }
