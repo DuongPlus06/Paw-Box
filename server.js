@@ -13,6 +13,7 @@ import { campaignPrice, christmas, christmasProduct, christmasStatus } from './c
 import { accountLoginURL, createAccounts, migrateAccounts } from './accounts.js'
 import * as ui from './views.js'
 import { mountChat } from './chatbot.js'
+import { addDemoOrders } from './demo-orders.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
@@ -106,6 +107,9 @@ transaction(() => {
   }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('new-product-details-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'new-product-details.sql'), 'utf8'))
+  }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('demo-orders-1')").run().changes) {
+    addDemoOrders(db)
   }
 })
 
@@ -520,8 +524,11 @@ const adminTabs = {
     return ui.adminProducts(products, filters)
   },
   guides: () => ui.adminGuides(allGuides()),
-  orders: () => ui.adminOrders(db.prepare('SELECT * FROM orders ORDER BY created DESC,rowid DESC').all().map(readOrder),
-    db.prepare('SELECT * FROM messages ORDER BY id DESC').all()),
+  orders: req => {
+    const query = str(req.query.q, 80).toUpperCase()
+    const rows = db.prepare("SELECT * FROM orders WHERE instr(upper(code),?)>0 ORDER BY created DESC,rowid DESC").all(query)
+    return ui.adminOrders(rows.map(readOrder), db.prepare('SELECT * FROM messages ORDER BY id DESC').all(), query)
+  },
   refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
