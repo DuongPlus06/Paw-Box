@@ -107,6 +107,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('new-product-details-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'new-product-details.sql'), 'utf8'))
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('nutrition-products-1')").run().changes) {
+    db.exec(readFileSync(resolve(root, 'migrations', 'nutrition-products.sql'), 'utf8'))
+  }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('management-orders-import-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'management-orders.sql'), 'utf8'))
   }
