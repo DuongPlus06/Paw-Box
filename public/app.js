@@ -303,7 +303,7 @@ if (shopChat) {
         for await (const data of readEvents(response.body)) {
           const event = JSON.parse(data)
           if (event.type === 'text') pending.textContent = event.text
-          if (event.type === 'error') throw new Error('Chat interrupted')
+          if (event.type === 'error') { pending.textContent = event.error || 'The response was interrupted. Please try again.'; return }
           if (event.type === 'done') {
             result = event
             pending.textContent = event.answer

@@ -35,5 +35,9 @@ export function previewAnswer(text) {
       end += length
     } else end++
   }
-  return JSON.parse('"' + text.slice(start, end) + '"')
+  try {
+    return JSON.parse('"' + text.slice(start, end) + '"')
+  } catch {
+    return ''
+  }
 }
