@@ -459,6 +459,32 @@ app.post('/checkout', (req, res) => {
   return page(req, res, "Order", ui.checkout(result.cart, result.summary, form, "Please check the information and confirm you have read the policy.", req.user, wallet(req)), 400)
 })
 const readOrder = ({ code, document, status, created }) => ({ ...JSON.parse(document), code, status, created })
+const lookupAttempts = new Map()
+const normalizePhone = value => {
+  const digits = String(value || '').replace(/[\s().+-]/g, '')
+  return /^84\d{9}$/.test(digits) ? '0' + digits.slice(2) : digits
+}
+app.get('/track-order', (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  return page(req, res, 'Track your order', ui.trackOrder())
+})
+app.post('/track-order', (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  const now = Date.now()
+  for (const [key, value] of lookupAttempts) if (value.until <= now) lookupAttempts.delete(key)
+  const attempt = lookupAttempts.get(req.ip) || { count: 0, until: now + 600000 }
+  if (attempt.count >= 15) return page(req, res, 'Track your order', ui.trackOrder({}, null, 'Too many attempts. Please try again in 10 minutes.'), 429)
+  if (lookupAttempts.size >= 5000 && !lookupAttempts.has(req.ip)) return res.sendStatus(429)
+  lookupAttempts.set(req.ip, { ...attempt, count: attempt.count + 1 })
+  const form = fields(req.body || {}, 'code phone', 80)
+  form.code = form.code.toUpperCase()
+  const phone = normalizePhone(form.phone)
+  const row = /^PB-[A-F0-9]{12}$/.test(form.code) && /^\d{9,15}$/.test(phone)
+    ? db.prepare('SELECT * FROM orders WHERE code=?').get(form.code) : null
+  const order = row ? readOrder(row) : null
+  if (!order || !equal(normalizePhone(order.phone), phone)) return page(req, res, 'Track your order', ui.trackOrder(form, null, 'No matching order found. Check the order code and phone number.'))
+  return page(req, res, 'Track your order', ui.trackOrder(form, order))
+})
 app.get('/order/:code/payment-qr', async (req, res) => {
   const row = db.prepare('SELECT * FROM orders WHERE code=? AND (user_id=? OR (user_id IS NULL AND sid=?))')
     .get(req.params.code, req.user?.id ?? null, req.sid)
