@@ -124,6 +124,12 @@ transaction(() => {
   }
 })
 
+transaction(() => {
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('restock-active-products-20261216-1')").run().changes) {
+    db.prepare("UPDATE catalog SET stock=30 WHERE stock=0 AND json_extract(document,'$.active')=1").run()
+  }
+})
+
 const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
