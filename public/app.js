@@ -273,7 +273,7 @@ if (shopChat) {
   shopChat.querySelector('[data-chat-close]').addEventListener('click', () => setOpen(false))
   shopChat.addEventListener('keydown', event => { if (event.key === 'Escape') setOpen(false) })
   const addMessage = (text, customer = false) => {
-    const bubble = document.createElement('p')
+    const bubble = document.createElement('div')
     bubble.className = 'chat-bubble' + (customer ? ' chat-customer' : '')
     bubble.textContent = text
     log.append(bubble)
@@ -318,8 +318,31 @@ if (shopChat) {
           if (typeof source.href !== 'string' || !/^\/(shop\/[a-z0-9-]+|policies|subscription|about#lien-he)$/.test(source.href)) continue
           const link = document.createElement('a')
           link.href = source.href
-          link.textContent = source.title
-          pending.append(document.createElement('br'), link)
+          link.className = 'chat-source'
+          if (source.href.startsWith('/shop/')) {
+            link.classList.add('chat-product')
+            if (typeof source.image === 'string' && /^\/images\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:jpg|jpeg|png|webp)$/i.test(source.image)) {
+              const image = document.createElement('img')
+              image.src = source.image
+              image.alt = ''
+              image.width = 48
+              image.height = 48
+              image.loading = 'lazy'
+              image.addEventListener('error', () => image.remove(), { once: true })
+              link.append(image)
+            }
+          }
+          const details = document.createElement('span')
+          const title = document.createElement('strong')
+          title.textContent = source.title
+          details.append(title)
+          if (Number.isFinite(source.price)) {
+            const price = document.createElement('small')
+            price.textContent = new Intl.NumberFormat('en-GB').format(source.price) + ' VND'
+            details.append(price)
+          }
+          link.append(details)
+          pending.append(link)
         }
       }
     } catch {
