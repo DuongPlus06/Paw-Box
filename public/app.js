@@ -1,7 +1,7 @@
 const menu = document.querySelector('.menu-toggle')
 const cardForm = document.querySelector('[data-demo-card]')
 if (cardForm) {
-  const samples = [{ id: 'visa', number: '4242424242424242' }, { id: 'mastercard', number: '5555555555554444' }]
+  const validation = import('/card-validation.js?v=1')
   const pan = cardForm.querySelector('[data-pan]')
   const expiry = cardForm.querySelector('[data-expiry]')
   const cvv = cardForm.querySelector('[data-cvv]')
@@ -47,14 +47,15 @@ if (cardForm) {
     showCards()
     if (event.target.value === 'card') dialog.showModal()
   })
-  for (const field of [pan, cvv]) field.addEventListener('input', () => {
+  for (const field of [pan, cvv]) field.addEventListener('input', async () => {
     const before = field.value
     const digitPosition = before.slice(0, field.selectionStart).replace(/\D/g, '').length
-    const digits = before.replace(/\D/g, '').slice(0, field === pan ? 16 : 3)
+    const digits = before.replace(/\D/g, '').slice(0, field === pan ? 19 : 3)
     field.value = field === pan ? digits.replace(/(\d{4})(?=\d)/g, '$1 ') : digits
     const caret = field === pan ? Math.min(field.value.length, digitPosition + Math.floor(Math.max(0, digitPosition - 1) / 4)) : digits.length
     field.setSelectionRange(caret, caret)
-    const brand = pan.value.startsWith('4') ? 'Visa' : /^5[1-5]/.test(pan.value) ? 'Mastercard' : ''
+    const id = (await validation).cardBrand(pan.value.replace(/\D/g, ''))
+    const brand = id === 'visa' ? 'Visa' : id === 'mastercard' ? 'Mastercard' : ''
     const mark = cardForm.querySelector('[data-card-brand]')
     mark.textContent = brand
     mark.className = brand ? 'card-logo ' + brand.toLowerCase() : ''
@@ -63,21 +64,16 @@ if (cardForm) {
   cardForm.querySelector('[data-save-demo-card]').disabled = false
   cardForm.addEventListener('submit', async event => {
     event.preventDefault()
-    const sample = samples.find(option => option.number === pan.value.replace(/[ -]/g, ''))
-    let message = ''
-    const digits = pan.value.replace(/\D/g, '')
-    if (digits.length !== 16) message = "The card number needs to be 16 digits long. You are entering " + digits.length + " digits."
-    else if (!sample) message = "Supported card numbers: Visa 4242 4242 4242 4242 or Mastercard 5555 5555 5555 4444."
-    else if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.value)) message = "Enter the expiration date in MM/YY, for example 12/29."
-    else if (new Date(2000 + Number(expiry.value.slice(3)), Number(expiry.value.slice(0,2)), 1) <= new Date()) message = "Card has expired. Enter a future expiration date, for example 12/29."
-    else if (cvv.value !== '123') message = "Use CVV 123 for this card."
+    const checked = (await validation).validateCard(pan.value.replace(/\D/g, ''), expiry.value, cvv.value)
+    const message = checked.error || ''
     if (message) {
       event.preventDefault()
       error.textContent = message
       error.hidden = false
       return
     }
-    cardForm.elements.card.value = sample.id
+    cardForm.elements.card.value = checked.brand
+    cardForm.elements.last4.value = checked.last4
     if (!choices) { pan.value = expiry.value = cvv.value = ''; cardForm.submit(); return }
     try {
       const signedIn = document.querySelector('.account-link.signed-in')
@@ -86,17 +82,22 @@ if (cardForm) {
         if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error()
       }
       const options = choices.querySelector('[data-card-options]')
-      let input = [...options.querySelectorAll('input')].find(input => input.value === sample.id)
+      let input = [...options.querySelectorAll('input')].find(input => input.value === checked.brand)
       if (!input) {
         const label = document.createElement('label')
         label.className = 'payment-card-option'
         input = document.createElement('input')
-        input.type = 'radio'; input.name = 'payment_card'; input.value = sample.id
+        input.type = 'radio'; input.name = 'payment_card'; input.value = checked.brand
         const brand = document.createElement('span')
-        brand.className = 'card-logo ' + sample.id
-        brand.textContent = sample.id === 'visa' ? 'VISA' : 'Mastercard'
-        label.append(input, brand, document.createTextNode(' •••• ' + sample.number.slice(-4)))
+        brand.className = 'card-logo ' + checked.brand
+        brand.textContent = checked.brand === 'visa' ? 'VISA' : 'Mastercard'
+        label.append(input, brand, document.createTextNode(' •••• ' + checked.last4))
         options.append(label)
+      }
+      const optionLabel = input.closest('label')
+      if (optionLabel) {
+        const mask = optionLabel.querySelector('[data-card-last4]')
+        if (mask) mask.textContent = ' ???? ' + checked.last4
       }
       input.checked = true
       pan.value = expiry.value = cvv.value = ''

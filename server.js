@@ -110,6 +110,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('management-orders-import-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'management-orders.sql'), 'utf8'))
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('wallet-last4-1')").run().changes) {
+    db.exec("ALTER TABLE refill_demo_wallet ADD COLUMN last4 TEXT;")
+  }
 })
 
 const accounts = createAccounts(db, transaction, publicOrigin)
@@ -263,7 +266,7 @@ app.post('/contact', (req, res) => {
 })
 app.get('/policies', (req, res) => page(req, res, "Policy", ui.policies()))
 
-const wallet = req => req.user ? db.prepare('SELECT card_id,selected FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []
+const wallet = req => req.user ? db.prepare('SELECT card_id,selected,last4 FROM refill_demo_wallet WHERE user_id=? ORDER BY rowid').all(req.user.id) : []
 const payment = (req, body) => {
   const method = str(body?.payment_method) || 'cod'
   const card = str(body?.payment_card)
@@ -318,6 +321,8 @@ app.post('/subscription/demo-card', (req, res) => {
     return status('card-removed')
   }
   if (req.body?.action !== 'add') return res.sendStatus(400)
+  const last4 = str(req.body?.last4, 4)
+  if (!/^\d{4}$/.test(last4)) return res.sendStatus(400)
   const keyFile = resolve(data, 'demo-card-key')
   try { writeFileSync(keyFile, randomBytes(32), { flag: 'wx', mode: 0o600 }) }
   catch (error) { if (error.code !== 'EEXIST') throw error }
@@ -328,8 +333,8 @@ app.post('/subscription/demo-card', (req, res) => {
   const encrypted = Buffer.concat([iv, cipher.getAuthTag(), token]).toString('base64url')
   transaction(() => {
     const first = !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=?').get(user)
-    db.prepare('INSERT OR IGNORE INTO refill_demo_wallet(user_id,card_id,token,selected) VALUES (?,?,?,?)')
-      .run(user, card, encrypted, Number(first))
+    db.prepare('INSERT INTO refill_demo_wallet(user_id,card_id,token,selected,last4) VALUES (?,?,?,?,?) ON CONFLICT(user_id,card_id) DO UPDATE SET token=excluded.token,last4=excluded.last4')
+      .run(user, card, encrypted, Number(first), last4)
   })
   return status('card-added')
 })
