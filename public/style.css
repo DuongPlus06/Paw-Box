@@ -665,3 +665,7 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 .revenue-tooltip { display:none; position:absolute; bottom:30px; background:var(--green); color:white; padding:8px; z-index:2; border-radius:8px; font-size:12px; white-space:nowrap; }
 .revenue-column:hover .revenue-tooltip,.revenue-column:focus .revenue-tooltip { display:block; }
 @media(max-width:700px) { .report-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.nav a { gap: 7px; }
+.nav a svg { flex-shrink: 0; }
+@media (min-width: 901px) { .nav { gap: clamp(12px, 1.6vw, 24px); } }
