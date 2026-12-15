@@ -113,6 +113,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('management-orders-import-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'management-orders.sql'), 'utf8'))
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('expanded-product-details-1')").run().changes) {
+    db.exec(readFileSync(resolve(root, 'migrations', 'expanded-product-details.sql'), 'utf8'))
+  }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('wallet-last4-1')").run().changes) {
     db.exec("ALTER TABLE refill_demo_wallet ADD COLUMN last4 TEXT;")
   }
@@ -571,12 +574,14 @@ app.post('/admin/products', guard, imageUpload, (req, res) => {
   const p = fields(b, 'slug name species kind group need stage image badge description usage caution', 2000)
   const previous = storedProduct(p.slug)
   p.image = previous?.image || ''
-  const detailFields = ['detail_description', 'detail_ingredients', 'detail_care']
+  const detailFields = ['detail_description', 'detail_ingredients', 'detail_care', 'detail_highlights', 'detail_benefits']
   if (detailFields.some(key => Object.hasOwn(b, key))) {
     const description = str(b.detail_description, 4000)
     const care = str(b.detail_care, 4000)
     const ingredients = str(b.detail_ingredients, 4000).split(/\r?\n/).map(value => value.trim()).filter(Boolean)
-    if (description || care || ingredients.length) p.details = { description, care, ingredients }
+    const highlights = str(b.detail_highlights, 4000).split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+    const benefits = str(b.detail_benefits, 4000).split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+    if (description || care || ingredients.length || highlights.length || benefits.length) p.details = { description, care, ingredients, highlights, benefits }
   } else if (previous?.details) {
     p.details = previous.details
   }
