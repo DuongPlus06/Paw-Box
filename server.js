@@ -13,7 +13,6 @@ import { campaignPrice, christmas, christmasProduct, christmasStatus } from './c
 import { accountLoginURL, createAccounts, migrateAccounts } from './accounts.js'
 import * as ui from './views.js'
 import { mountChat } from './chatbot.js'
-import { addDemoOrders } from './demo-orders.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID)
@@ -107,9 +106,6 @@ transaction(() => {
   }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('new-product-details-1')").run().changes) {
     db.exec(readFileSync(resolve(root, 'migrations', 'new-product-details.sql'), 'utf8'))
-  }
-  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('demo-orders-1')").run().changes) {
-    addDemoOrders(db)
   }
 })
 
