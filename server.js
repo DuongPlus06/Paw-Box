@@ -522,8 +522,12 @@ const adminTabs = {
   guides: () => ui.adminGuides(allGuides()),
   orders: req => {
     const query = str(req.query.q, 80).toUpperCase()
+    const status = Object.hasOwn(ui.orderStates, req.query.status || '') ? req.query.status : ''
     const rows = db.prepare("SELECT * FROM orders WHERE instr(upper(code),?)>0 ORDER BY created DESC,rowid DESC").all(query)
-    return ui.adminOrders(rows.map(readOrder), db.prepare('SELECT * FROM messages ORDER BY id DESC').all(), query)
+    const counts = Object.fromEntries(Object.keys(ui.orderStates).map(state => [state, 0]))
+    for (const row of rows) if (Object.hasOwn(counts, row.status)) counts[row.status]++
+    return ui.adminOrders(rows.filter(row => !status || row.status === status).map(readOrder),
+      db.prepare('SELECT * FROM messages ORDER BY id DESC').all(), query, status, { ...counts, all: rows.length })
   },
   refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())

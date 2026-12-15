@@ -636,3 +636,9 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .contact-phone:hover { background: var(--green-hover); color: var(--paper); }
 body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; pointer-events: none; }
 @media (max-width: 480px) { .contact-shortcuts { right: 12px; bottom: 78px; } }
+
+.order-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.order-tabs .chip { gap: 9px; }
+.order-tab-count { display: inline-grid; place-items: center; min-width: 24px; padding: 1px 6px; border-radius: 20px; background: var(--sage); color: var(--green); font-size: 11px; font-variant-numeric: tabular-nums; }
+.order-tabs .selected .order-tab-count { background: #ffffff26; color: white; }
+.order-empty { padding: 28px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
