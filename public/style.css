@@ -651,3 +651,17 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 .commitment-icon { display:grid; place-items:center; flex:0 0 48px; height:48px; border-radius:10px; color:var(--green); background:var(--sage); }
 .commitment-zalo { font-size:13px; font-weight:800; }
 @media(max-width:600px) { .commitment-grid { grid-template-columns:1fr; gap:10px; } .commitment-item { padding:14px; } }
+.report-filter { display:flex; flex-wrap:wrap; gap:16px; align-items:end; margin-bottom:16px; }
+.report-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin:24px 0; }
+.report-stats strong { display:block; font-size:24px; color:var(--green); margin-top:8px; overflow-wrap:anywhere; }
+.report-panel { margin-top:20px; }
+.report-table-wrap { overflow-x:auto; }
+.report-table { width:100%; border-collapse:collapse; text-align:left; }
+.report-table th,.report-table td { padding:12px; border-bottom:1px solid var(--line); }
+.revenue-chart { display:flex; gap:8px; height:220px; align-items:end; overflow-x:auto; padding:24px 8px; }
+.revenue-column { flex:1 0 32px; position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.revenue-bar { background:var(--green); width:100%; min-width:16px; max-width:64px; border-radius:5px 5px 0 0; }
+.revenue-column small { font-size:10px; white-space:nowrap; }
+.revenue-tooltip { display:none; position:absolute; bottom:30px; background:var(--green); color:white; padding:8px; z-index:2; border-radius:8px; font-size:12px; white-space:nowrap; }
+.revenue-column:hover .revenue-tooltip,.revenue-column:focus .revenue-tooltip { display:block; }
+@media(max-width:700px) { .report-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -1,3 +1,4 @@
+import { managementReport } from './reports.js'
 import multer from 'multer'
 import { imagePaths } from './image-paths.js'
 import express from 'express'
@@ -535,6 +536,7 @@ const storeImage = (file, folder) => {
 }
 
 const adminTabs = {
+  reports: req => ui.adminReports(managementReport(db.prepare('SELECT * FROM orders').all().map(readOrder), req.query)),
   products: req => {
     const filters = fields(req.query, 'q group', 100)
     const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
