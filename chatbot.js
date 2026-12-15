@@ -65,7 +65,16 @@ export function mountChat(app, { products, policies, fetchAI = fetch }) {
         })
       })
       if (response.status === 429) return res.status(429).json({ error: 'The AI usage limit has been reached. Please try later or contact the store.' })
-      if (!response.ok) throw new Error('AI service failed')
+      if (!response.ok) {
+        const upstream = await response.json().catch(() => ({}))
+        const message = typeof upstream.error?.message === 'string' ? upstream.error.message : ''
+        const reason = /privacy|data policy|data policies/i.test(message) ? 'provider_settings'
+          : /reasoning|parameter|argument/i.test(message) ? 'request_parameters'
+          : /credit|balance/i.test(message) ? 'account_balance'
+          : 'provider_unavailable'
+        console.error('Chat upstream failure', { status: response.status, code: upstream.error?.code, reason })
+        return res.status(502).json({ error: 'The assistant could not connect to its AI provider. Please try again shortly.', code: 'AI_' + response.status + '_' + reason })
+      }
       res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' })
       res.flushHeaders()
       let text = '', shown = '', finished = false
