@@ -666,6 +666,9 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 .revenue-column:hover .revenue-tooltip,.revenue-column:focus .revenue-tooltip { display:block; }
 @media(max-width:700px) { .report-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
-.nav a { gap: 7px; }
-.nav a svg { flex-shrink: 0; }
-@media (min-width: 901px) { .nav { gap: clamp(12px, 1.6vw, 24px); } }
+
+.track-order-link { display:inline-flex; align-items:center; gap:7px; padding:8px; border-radius:8px; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap; }
+.track-order-link svg { flex-shrink:0; }
+.track-order-link:hover,.track-order-link[aria-current] { background:var(--sage); color:var(--green); }
+@media(min-width:901px) { .header-row { grid-template-columns:auto 1fr auto; gap:18px; } .nav { justify-content:center; gap:clamp(14px,2vw,28px); } }
+@media(max-width:600px) { .header-row { grid-template-columns:36px 1fr; } .header-row > .brand { justify-self:start; } .header-actions { grid-column:1 / -1; justify-self:stretch; justify-content:flex-end; padding-bottom:8px; } .track-order-link { margin-right:auto; } }
