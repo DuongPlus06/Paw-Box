@@ -672,3 +672,15 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 .track-order-link:hover,.track-order-link[aria-current] { background:var(--sage); color:var(--green); }
 @media(min-width:901px) { .header-row { grid-template-columns:auto 1fr auto; gap:18px; } .nav { justify-content:center; gap:clamp(14px,2vw,28px); } }
 @media(max-width:600px) { .header-row { grid-template-columns:36px 1fr; } .header-row > .brand { justify-self:start; } .header-actions { grid-column:1 / -1; justify-self:stretch; justify-content:flex-end; padding-bottom:8px; } .track-order-link { margin-right:auto; } }
+
+.refill-progress { margin:18px 0; --progress-color:var(--green); }
+.refill-progress-label { display:flex; justify-content:space-between; gap:12px; font-size:12px; }
+.refill-progress-label small { color:var(--muted); }
+.refill-progress progress { display:block; width:100%; height:10px; margin:8px 0; appearance:none; border:0; border-radius:20px; overflow:hidden; background:var(--sage); accent-color:var(--progress-color); }
+.refill-progress progress::-webkit-progress-bar { background:var(--sage); border-radius:20px; }
+.refill-progress progress::-webkit-progress-value { background:var(--progress-color); border-radius:20px; }
+.refill-progress progress::-moz-progress-bar { background:var(--progress-color); border-radius:20px; }
+.refill-progress.due-soon { --progress-color:#a16a16; }
+.refill-progress.overdue { --progress-color:#b34838; }
+.refill-progress.overdue strong { color:#b34838; }
+.refill-progress-paused { color:var(--muted); padding:12px 0; }

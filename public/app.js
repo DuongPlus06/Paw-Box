@@ -114,6 +114,20 @@ const refillTimers = document.querySelectorAll('[data-refill-time]')
 if (refillTimers.length) {
   const refreshRefills = () => {
     const now = Date.now()
+    for (const block of document.querySelectorAll('[data-refill-progress]')) {
+      const remaining = Number(block.dataset.refillProgress) - now
+      const duration = Number(block.dataset.cycleDays) * 86400000
+      const percent = Math.round(Math.max(0, Math.min(100, (1 - remaining / duration) * 100)))
+      const days = Math.ceil(Math.abs(remaining) / 86400000)
+      const label = remaining <= 0 ? `Overdue by ${days} day${days === 1 ? '' : 's'}` : remaining < 86400000 ? 'Due within 24 hours' : `${days} days until refill`
+      block.classList.toggle('overdue', remaining <= 0)
+      block.classList.toggle('due-soon', remaining > 0 && remaining < 3 * 86400000)
+      block.querySelector('strong').textContent = label
+      block.querySelector('.refill-progress-label span').textContent = percent + '%'
+      const progress = block.querySelector('progress')
+      progress.value = percent
+      progress.setAttribute('aria-label', 'Refill cycle elapsed: ' + label)
+    }
     for (const timer of refillTimers) {
       const hours = Math.ceil((Number(timer.dataset.refillTime) - now) / 3600000)
       timer.textContent = hours <= 0 ? "The scheduled date has arrived" :
