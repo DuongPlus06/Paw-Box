@@ -55,6 +55,7 @@ export function mountChat(app, { products, policies, fetchAI = fetch }) {
         headers: { Authorization: 'Bearer ' + process.env.CEREBRAS_API_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: 'inkling-2-small',
+          reasoning_effort: 'low',
           stream: true, max_tokens: 4096,
           response_format: { type: 'json_schema', json_schema: { name: 'shop_answer', strict: true, schema } },
           messages: [
