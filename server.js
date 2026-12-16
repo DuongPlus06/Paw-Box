@@ -126,6 +126,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-delivery-status-1')").run().changes) {
     db.exec("ALTER TABLE subscriptions ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK(delivery_status IN ('pending','delivered'));")
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-skipped-cycle-1')").run().changes) {
+    db.exec('ALTER TABLE subscriptions ADD COLUMN skipped_at INTEGER; ALTER TABLE subscriptions ADD COLUMN skipped_delivery_at INTEGER;')
+  }
 })
 
 transaction(() => {
@@ -398,9 +401,10 @@ app.post('/subscription/skip', (req, res) => {
   const expected = int(req.body?.next_at, Number.MAX_SAFE_INTEGER)
   if (expected === null) return res.sendStatus(400)
   const updated = db.prepare(`UPDATE subscriptions SET
+    skipped_at=?,skipped_delivery_at=next_at,
     next_at=MAX(next_at,?)+interval_days*86400000,delivery_status='pending'
     WHERE code=? AND user_id=? AND status='requested' AND next_at=? AND delivery_status='pending'`)
-    .run(Date.now(), code, req.user.id, expected)
+    .run(Date.now(), Date.now(), code, req.user.id, expected)
   if (!updated.changes) return renderSubscriptions(req, res, {}, 'This delivery has already been updated or completed. Refresh the page to see your current schedule.', 409)
   return res.redirect(303, '/subscription?status=skipped#dang-ky-cua-ban')
 })
@@ -607,7 +611,7 @@ const adminTabs = {
     return ui.adminOrders(rows.filter(row => !status || row.status === status).map(readOrder),
       db.prepare('SELECT * FROM messages ORDER BY id DESC').all(), query, status, { ...counts, all: rows.length })
   },
-  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status,s.delivery_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status,s.delivery_status,s.skipped_at,s.skipped_delivery_at, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
 const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],

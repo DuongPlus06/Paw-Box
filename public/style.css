@@ -684,3 +684,6 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 .refill-progress.overdue { --progress-color:#b34838; }
 .refill-progress.overdue strong { color:#b34838; }
 .refill-progress-paused { color:var(--muted); padding:12px 0; }
+
+.refill-skip-notice { margin:12px 0; padding:12px 14px; border-left:3px solid #a16a16; border-radius:8px; background:#faf1db; color:#725019; font-size:12px; }
+.refill-skip-notice p { margin:4px 0 0; }
