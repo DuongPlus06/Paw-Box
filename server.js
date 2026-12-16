@@ -126,6 +126,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-delivery-status-1')").run().changes) {
     db.exec("ALTER TABLE subscriptions ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK(delivery_status IN ('pending','delivered'));")
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-fulfillment-cycle-1')").run().changes) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN fulfillment_status TEXT NOT NULL DEFAULT 'pending' CHECK(fulfillment_status IN ('pending','shipping','completed')); UPDATE subscriptions SET fulfillment_status='completed' WHERE delivery_status='delivered';")
+  }
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-skipped-cycle-1')").run().changes) {
     db.exec('ALTER TABLE subscriptions ADD COLUMN skipped_at INTEGER; ALTER TABLE subscriptions ADD COLUMN skipped_delivery_at INTEGER;')
   }
@@ -318,7 +321,7 @@ const payment = (req, body) => {
   if (req.user && !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=? AND card_id=?').get(req.user.id, card)) return null
   return { payment_method: 'card', payment_status: 'pending', card_label: ui.demoCardTypes[card].label }
 }
-const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at,s.payment_method,s.payment_status,s.delivery_status, json_extract(c.document,'$.name') AS product_name,
+const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at,s.payment_method,s.payment_status,s.fulfillment_status, json_extract(c.document,'$.name') AS product_name,
     json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
     WHERE s.user_id=? OR (s.user_id IS NULL AND s.sid=?) ORDER BY s.created DESC, s.rowid DESC`)
 const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
@@ -328,6 +331,7 @@ const latestOrder = id => {
 }
 const processRefillPayments = () => {
   const now = Date.now()
+  db.prepare("UPDATE subscriptions SET fulfillment_status='pending' WHERE status='requested' AND fulfillment_status='completed' AND next_at<=?").run(now)
   // Persist one simulated outcome per scheduled cycle; no payment provider is called.
   db.prepare(`UPDATE subscriptions SET payment_status=CASE
     WHEN substr(code,-1) IN ('0','5','A') THEN 'failed' ELSE 'paid' END,
@@ -428,8 +432,8 @@ app.post('/subscription/skip', (req, res) => {
     skipped_at=?,skipped_delivery_at=next_at,
     payment_status=CASE WHEN payment_method='card' THEN 'pending' ELSE payment_status END,
     payment_cycle_at=NULL,
-    next_at=MAX(next_at,?)+interval_days*86400000,delivery_status='pending'
-    WHERE code=? AND user_id=? AND status='requested' AND next_at=? AND delivery_status='pending'`)
+    next_at=MAX(next_at,?)+interval_days*86400000,fulfillment_status='pending'
+    WHERE code=? AND user_id=? AND status='requested' AND next_at=? AND fulfillment_status IN ('pending','completed')`)
     .run(Date.now(), Date.now(), code, req.user.id, expected)
   if (!updated.changes) return renderSubscriptions(req, res, {}, 'This delivery has already been updated or completed. Refresh the page to see your current schedule.', 409)
   return res.redirect(303, '/subscription?status=skipped#dang-ky-cua-ban')
@@ -638,7 +642,7 @@ const adminTabs = {
     return ui.adminOrders(rows.filter(row => !status || row.status === status).map(readOrder),
       db.prepare('SELECT * FROM messages ORDER BY id DESC').all(), query, status, { ...counts, all: rows.length })
   },
-  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status,s.delivery_status,s.skipped_at,s.skipped_delivery_at, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status,s.fulfillment_status,s.skipped_at,s.skipped_delivery_at, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
 const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
@@ -649,10 +653,22 @@ const editProduct = (req, res, product, editing, error = '', status = 200) => pa
   editing ? "Repair products" : "Add products", ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
 app.get('/admin/products/new', guard, (req, res) => editProduct(req, res, {}, false))
 app.post('/admin/refills/delivery', guard, (req, res) => {
-  const { code, delivery_status } = fields(req.body || {}, 'code delivery_status', 80)
-  if (!['pending','delivered'].includes(delivery_status)) return res.sendStatus(400)
-  const result = db.prepare("UPDATE subscriptions SET delivery_status=? WHERE code=? AND status='requested'").run(delivery_status, code)
-  if (!result.changes) return res.sendStatus(404)
+  const { code, fulfillment_status } = fields(req.body || {}, 'code fulfillment_status', 80)
+  const expected = int(req.body?.next_at, Number.MAX_SAFE_INTEGER)
+  if (!['pending','shipping','completed'].includes(fulfillment_status) || expected === null) return res.sendStatus(400)
+  const result = transaction(() => {
+    const row = db.prepare("SELECT * FROM subscriptions WHERE code=? AND status='requested'").get(code)
+    if (!row || row.next_at !== expected) return false
+    if (fulfillment_status === 'completed' && row.fulfillment_status !== 'completed') {
+      db.prepare(`UPDATE subscriptions SET fulfillment_status='completed',next_at=?,payment_cycle_at=NULL,
+        payment_status=CASE WHEN payment_method='card' THEN 'pending' ELSE payment_status END,
+        skipped_at=NULL,skipped_delivery_at=NULL WHERE code=?`).run(Date.now() + row.interval_days * 86400000, code)
+    } else {
+      db.prepare('UPDATE subscriptions SET fulfillment_status=? WHERE code=?').run(fulfillment_status, code)
+    }
+    return true
+  })
+  if (!result) return res.status(409).send('This refill has changed. Refresh the page before updating it.')
   return res.redirect(303, '/admin/refills?saved=1')
 })
 app.post('/admin/payment', guard, (req, res) => {
