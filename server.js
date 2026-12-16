@@ -129,6 +129,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-skipped-cycle-1')").run().changes) {
     db.exec('ALTER TABLE subscriptions ADD COLUMN skipped_at INTEGER; ALTER TABLE subscriptions ADD COLUMN skipped_delivery_at INTEGER;')
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-card-cycle-result-1')").run().changes) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN payment_cycle_at INTEGER; UPDATE subscriptions SET payment_status='pending' WHERE payment_method='card';")
+  }
 })
 
 transaction(() => {
@@ -323,6 +326,22 @@ const latestOrder = id => {
   const row = db.prepare('SELECT document FROM orders WHERE user_id=? ORDER BY rowid DESC LIMIT 1').get(id)
   return row ? JSON.parse(row.document) : {}
 }
+const processRefillPayments = () => {
+  const now = Date.now()
+  // Persist one simulated outcome per scheduled cycle; no payment provider is called.
+  db.prepare(`UPDATE subscriptions SET payment_status=CASE
+    WHEN substr(code,-1) IN ('0','5','A') THEN 'failed' ELSE 'paid' END,
+    payment_cycle_at=next_at
+    WHERE status='requested' AND payment_method='card' AND next_at<=?
+    AND (payment_cycle_at IS NULL OR payment_cycle_at<>next_at)`).run(now)
+}
+const refillPaymentTimer = setInterval(processRefillPayments, 60000)
+refillPaymentTimer.unref()
+processRefillPayments()
+app.use((req, _res, next) => {
+  if (req.path.startsWith('/admin') || req.path.startsWith('/subscription')) processRefillPayments()
+  next()
+})
 const renderSubscriptions = (req, res, form = {}, error = '', status = 200) => page(req, res, "Subscriptions",
   ui.subscriptions(list().filter(isRecurring), subscriptionRows.all(req.user?.id ?? null, req.sid), form, req.query.status, error,
     req.user, accountLoginURL(subscriptionPath(form.slug || '')),
@@ -407,6 +426,8 @@ app.post('/subscription/skip', (req, res) => {
   if (expected === null) return res.sendStatus(400)
   const updated = db.prepare(`UPDATE subscriptions SET
     skipped_at=?,skipped_delivery_at=next_at,
+    payment_status=CASE WHEN payment_method='card' THEN 'pending' ELSE payment_status END,
+    payment_cycle_at=NULL,
     next_at=MAX(next_at,?)+interval_days*86400000,delivery_status='pending'
     WHERE code=? AND user_id=? AND status='requested' AND next_at=? AND delivery_status='pending'`)
     .run(Date.now(), Date.now(), code, req.user.id, expected)
@@ -428,8 +449,9 @@ app.post('/subscription/edit', (req, res) => {
   }
   const days = Number(interval)
   const updated = db.prepare(`UPDATE subscriptions SET address=?,phone=?,
+    payment_status=CASE WHEN interval_days<>? AND payment_method='card' THEN 'pending' ELSE payment_status END,
     next_at=CASE WHEN interval_days<>? OR next_at IS NULL THEN ? ELSE next_at END,interval_days=?
-    WHERE code=? AND user_id=? AND status='requested'`).run(address, phone, days, Date.now() + days * refillDayMs, days, code, req.user.id)
+    WHERE code=? AND user_id=? AND status='requested'`).run(address, phone, days, days, Date.now() + days * refillDayMs, days, code, req.user.id)
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, '/subscription?status=updated#dang-ky-cua-ban')
 })
