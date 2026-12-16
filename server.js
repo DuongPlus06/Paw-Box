@@ -140,6 +140,12 @@ transaction(() => {
   }
 })
 
+transaction(() => {
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('remove-cancelled-refills-1')").run().changes) {
+    db.prepare("DELETE FROM subscriptions WHERE status='cancelled'").run()
+  }
+})
+
 const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
@@ -400,7 +406,7 @@ app.post('/subscription/skip', (req, res) => {
 })
 app.post('/subscription/cancel', (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
-  const updated = db.prepare("UPDATE subscriptions SET status='cancelled' WHERE code=? AND user_id=? AND status='requested'")
+  const updated = db.prepare("DELETE FROM subscriptions WHERE code=? AND user_id=? AND status='requested'")
     .run(str(req.body?.code), req.user.id)
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, '/subscription?status=cancelled#dang-ky-cua-ban')
