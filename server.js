@@ -149,6 +149,11 @@ transaction(() => {
   }
 })
 
+transaction(() => {
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-cod-card-only-1')").run().changes) {
+    db.prepare("UPDATE subscriptions SET payment_method='cod' WHERE payment_method NOT IN ('cod','card')").run()
+  }
+})
 const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
@@ -375,7 +380,7 @@ app.post('/subscription/demo-card', (req, res) => {
 app.post('/subscription', (req, res) => {
   const form = fields(req.body || {}, 'slug name phone interval policy address', 351)
   if (!req.user) return res.redirect(303, accountLoginURL(subscriptionPath(form.slug)))
-  const pay = payment(req, req.body)
+  const pay = ['cod','card'].includes(str(req.body?.payment_method) || 'cod') ? payment(req, req.body) : null
   if (!pay) return renderSubscriptions(req, res, form, "Please select a valid payment method and card.", 400)
   if (!form.name || form.name.length > 120 || form.phone.length > 20 || !validRefillPhone(form.phone) || !form.address || form.address.length > 350 ||
     !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
@@ -633,7 +638,7 @@ app.post('/admin/payment', guard, (req, res) => {
   if (!['paid','pending'].includes(state)) return res.sendStatus(400)
   let updated
   if (type === 'order') updated = db.prepare("UPDATE orders SET document=json_set(document,'$.payment_status',?) WHERE code=?").run(state, code)
-  else if (type === 'refill') updated = db.prepare('UPDATE subscriptions SET payment_status=? WHERE code=?').run(state, code)
+  else if (type === 'refill') updated = db.prepare("UPDATE subscriptions SET payment_status=? WHERE code=? AND payment_method='card'").run(state, code)
   else return res.sendStatus(400)
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, type === 'order' ? '/admin/orders?saved=1' : '/admin/refills?saved=1')
