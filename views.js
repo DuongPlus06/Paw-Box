@@ -14,6 +14,7 @@ const groupDetails = {
   flexible: ['tag', "Meal and toy combos, refill packs and regular deliveries."]
 }
 const art = {
+  caution: '<path d="m10.3 3.8-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.2l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>',
   home: '<path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/>',
   book: '<path d="M12 5v16M12 5C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 1Z"/>',
   delivery: '<path d="M3 6h11v11H3zM14 10h4l3 4v3h-7M1 10h5M1 13h4"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
@@ -49,7 +50,7 @@ function footer() {
   return `<footer class="footer"><div class="wrap footer-grid"><div>${logo}<p>Small items for life<br>With pets more easily.</p></div><div><h2>Explore</h2><a href="/shop">Store</a><a href="/starter-box">Starter Food Box</a><a href="/subscription">Subscriptions</a><a href="/find-your-box">Find your box</a><a href="/guides">Guides</a></div><div><h2>Support</h2><a href="/track-order">Track your order</a><a href="/about#lien-he">Contact</a><a href="/policies#van-chuyen">Delivery</a><a href="/policies#doi-tra">Return</a><a href="/policies#rieng-tu">Privacy</a></div><div><h2>Paw&amp;Box</h2><a href="/about">About us</a><a href="/admin">Store admin</a></div></div><div class="wrap footer-bottom"><span>© Paw&amp;Box</span><span>Daily care for your pet ${icon('paw', 15)}</span></div></footer>`
 }
 export function layout(title, main, path, count, user) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box has food boxes, toys, items and refills for dogs and cats."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=31"><script src="/app.js?v=20" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><div class="announcement">${icon('box', 15)} Food boxes and accessories for dogs and cats</div>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f8f1"><meta name="description" content="Paw&Box has food boxes, toys, items and refills for dogs and cats."><title>${title ? e(title) + ' · ' : ''}Paw&amp;Box</title><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css?v=32"><script src="/app.js?v=20" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><div class="announcement">${icon('box', 15)} Food boxes and accessories for dogs and cats</div>
   <header class="header"><div class="wrap header-row"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open the menu">${icon('menu')}</button>${logo}<nav id="main-nav" class="nav" aria-label="Main navigation">${nav(path)}</nav><div class="header-actions"><a href="/track-order" class="track-order-link" ${path === '/track-order' ? 'aria-current="page"' : ''}>${icon('delivery',20)}<span>Track order</span></a><a href="/shop#tim-kiem" class="icon-button search-link" aria-label="Find products">${icon('search')}</a><a href="${user ? '/account' : '/account/login'}" class="icon-button account-link${user ? ' signed-in' : ''}" aria-label="${user ? "Your account" : "Sign in"}">${icon('user')}</a><a href="/cart" class="icon-button cart-link" aria-label="Shopping cart">${icon('bag')}<span data-cart-count>${count}</span></a></div></div></header>
   <main id="main">${main}</main>${footer()}${path === '/checkout' || path === '/subscription' ? demoCardDialog() : ''}${chatWidget()}<div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>`
 }
@@ -333,7 +334,7 @@ function bankTransfer(row) {
 const refillPaymentSummary = row => {
   if (row.payment_method !== 'card') return '<p class="payment-summary">Cash on delivery (COD)</p>'
   const state = row.payment_status === 'paid' ? 'Payment successful' : row.payment_status === 'failed' ? 'Payment failed' : Number.isFinite(row.next_at) && row.next_at > Date.now() ? 'Scheduled for the refill date' : 'Awaiting payment result'
-  return `<p class="payment-summary">Card &middot; ${state}</p>`
+  return `<p class="payment-summary${row.payment_status === 'failed' ? ' payment-failed' : ''}">${row.payment_status === 'failed' ? icon('caution',18) : ''}<span>Card &middot; ${state}</span></p>`
 }
 function paymentFields(cards, user, refill = false) {
   return `<fieldset class="payment-choice"><legend>Payment method</legend>
