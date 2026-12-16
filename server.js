@@ -638,7 +638,6 @@ app.post('/admin/payment', guard, (req, res) => {
   if (!['paid','pending'].includes(state)) return res.sendStatus(400)
   let updated
   if (type === 'order') updated = db.prepare("UPDATE orders SET document=json_set(document,'$.payment_status',?) WHERE code=?").run(state, code)
-  else if (type === 'refill') updated = db.prepare("UPDATE subscriptions SET payment_status=? WHERE code=? AND payment_method='card'").run(state, code)
   else return res.sendStatus(400)
   if (!updated.changes) return missing(req, res)
   return res.redirect(303, type === 'order' ? '/admin/orders?saved=1' : '/admin/refills?saved=1')

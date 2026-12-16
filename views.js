@@ -330,7 +330,11 @@ function bankTransfer(row) {
   const qr = "/order/" + encodeURIComponent(row.code) + "/payment-qr"
   return `<section class="bank-transfer" aria-labelledby="bank-transfer-title"><h2 id="bank-transfer-title">Scan to pay</h2><div class="transfer-card"><div class="transfer-bank-name">TECHCOMBANK</div><a class="bank-qr" href="${e(qr)}" target="_blank" rel="noopener" aria-label="Open bank transfer QR"><img src="${e(qr)}" alt="Techcombank transfer QR for NGUYEN DUC DUONG" width="480" height="480"></a><div class="transfer-card-footer"><strong>VietQR</strong><span>Bank transfer</span></div></div><p class="transfer-recipient"><strong>NGUYEN DUC DUONG</strong><span>1904 0109 9460 12</span></p><dl class="transfer-details"><div><dt>Amount</dt><dd class="transfer-amount">${money(row.total)}</dd></div><div><dt>Reference</dt><dd>${e(row.code)}</dd></div></dl><a class="transfer-download" href="${e(qr)}?download=1" download>Download QR</a><p class="transfer-note">Amount and reference are prefilled. Check the details in your banking app. Payment awaits store confirmation.</p></section>`
 }
-const refillPaymentSummary = row => row.payment_method === 'card' ? paymentSummary(row) : '<p class="payment-summary">Cash on delivery (COD)</p>'
+const refillPaymentSummary = row => {
+  if (row.payment_method !== 'card') return '<p class="payment-summary">Cash on delivery (COD)</p>'
+  const state = row.payment_status === 'paid' ? 'Payment successful' : row.payment_status === 'failed' ? 'Payment failed' : Number.isFinite(row.next_at) && row.next_at > Date.now() ? 'Scheduled for the refill date' : 'Awaiting payment result'
+  return `<p class="payment-summary">Card &middot; ${state}</p>`
+}
 function paymentFields(cards, user, refill = false) {
   return `<fieldset class="payment-choice"><legend>Payment method</legend>
     <label><input type="radio" name="payment_method" value="cod" checked> Cash on delivery (COD) — pay when you receive your order</label>
@@ -493,7 +497,7 @@ export const adminRefills = ss => `<section id="dinh-ky"><h2>Register periodical
   <span class="admin-status ${row.status === 'requested' ? 'confirmed' : ''}">${e(subscriptionLabel(row))}</span>
   ${Number.isFinite(row.skipped_at) ? `<div class="refill-skip-notice"><strong>${row.delivery_status === 'delivered' ? 'Previously skipped a cycle' : 'Skipped this cycle'}</strong><p>Skipped delivery: ${Number.isFinite(row.skipped_delivery_at) ? e(refillDate.format(new Date(row.skipped_delivery_at))) : 'Not recorded'}</p><p>Requested on: ${e(refillDate.format(new Date(row.skipped_at)))}</p>${Number.isFinite(row.next_at) ? `<p>Rescheduled delivery: ${e(refillDate.format(new Date(row.next_at)))}</p>` : ''}</div>` : ''}
   <h3>${e(row.name)}</h3><p>${e(row.phone || "No phone number yet")}</p><p><strong>${e(subscriptionProduct(row))}</strong></p>
-  <p>${e(row.code)} · ${e(intervals[row.interval_days])}</p><p class="shipping-address">${e(row.address || "No delivery address yet")}</p>${refillProgress(row)}${refillSchedule(row)}${refillPaymentSummary(row)}${row.payment_method === 'card' ? adminPayment('refill',row) : ''}${row.status === 'requested' ? `<form method="post" action="/admin/refills/delivery" class="order-status"><input type="hidden" name="code" value="${e(row.code)}">${select('delivery_status',"Delivery status",{ pending: 'Not delivered', delivered: 'Delivered' },row.delivery_status || 'pending')}<button class="button outline">Save delivery status</button></form>` : ''}
+  <p>${e(row.code)} · ${e(intervals[row.interval_days])}</p><p class="shipping-address">${e(row.address || "No delivery address yet")}</p>${refillProgress(row)}${refillSchedule(row)}${refillPaymentSummary(row)}${row.status === 'requested' ? `<form method="post" action="/admin/refills/delivery" class="order-status"><input type="hidden" name="code" value="${e(row.code)}">${select('delivery_status',"Delivery status",{ pending: 'Not delivered', delivered: 'Delivered' },row.delivery_status || 'pending')}<button class="button outline">Save delivery status</button></form>` : ''}
   </article>`).join('')}</div>` : "<p>No recurring subscriptions yet.</p>"}</section>`
 
 function chatWidget() {
