@@ -123,6 +123,9 @@ transaction(() => {
   if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('wallet-last4-1')").run().changes) {
     db.exec("ALTER TABLE refill_demo_wallet ADD COLUMN last4 TEXT;")
   }
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-delivery-status-1')").run().changes) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK(delivery_status IN ('pending','delivered'));")
+  }
 })
 
 transaction(() => {
@@ -586,7 +589,7 @@ const adminTabs = {
     return ui.adminOrders(rows.filter(row => !status || row.status === status).map(readOrder),
       db.prepare('SELECT * FROM messages ORDER BY id DESC').all(), query, status, { ...counts, all: rows.length })
   },
-  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
+  refills: () => ui.adminRefills(db.prepare(`SELECT s.code,s.name,s.phone,s.address,s.interval_days,s.status,s.next_at,s.payment_method,s.payment_status,s.delivery_status, json_extract(c.document,'$.name') AS product_name, json_extract(c.document,'$.species') AS species
     FROM subscriptions s JOIN catalog c USING(slug) ORDER BY s.created DESC,s.rowid DESC`).all())
 }
 const admin = (req, res, tab, error = '', status = 200) => page(req, res, ui.adminTitles[tab],
@@ -596,6 +599,13 @@ for (const tab of Object.keys(adminTabs)) app.get('/admin/' + tab, guard, (req, 
 const editProduct = (req, res, product, editing, error = '', status = 200) => page(req, res,
   editing ? "Repair products" : "Add products", ui.adminShell('products', ui.adminEditProduct(product, editing), false, error), status)
 app.get('/admin/products/new', guard, (req, res) => editProduct(req, res, {}, false))
+app.post('/admin/refills/delivery', guard, (req, res) => {
+  const { code, delivery_status } = fields(req.body || {}, 'code delivery_status', 80)
+  if (!['pending','delivered'].includes(delivery_status)) return res.sendStatus(400)
+  const result = db.prepare("UPDATE subscriptions SET delivery_status=? WHERE code=? AND status='requested'").run(delivery_status, code)
+  if (!result.changes) return res.sendStatus(404)
+  return res.redirect(303, '/admin/refills?saved=1')
+})
 app.post('/admin/payment', guard, (req, res) => {
   const { type, code, state } = fields(req.body || {}, 'type code state')
   if (!['paid','pending'].includes(state)) return res.sendStatus(400)

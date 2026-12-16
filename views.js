@@ -492,7 +492,7 @@ const refillProgress = row => {
 export const adminRefills = ss => `<section id="dinh-ky"><h2>Register periodically</h2>${ss.length ? `<div class="product-grid">${ss.map(row => `<article class="panel admin-refill">
   <span class="admin-status ${row.status === 'requested' ? 'confirmed' : ''}">${e(subscriptionLabel(row))}</span>
   <h3>${e(row.name)}</h3><p>${e(row.phone || "No phone number yet")}</p><p><strong>${e(subscriptionProduct(row))}</strong></p>
-  <p>${e(row.code)} · ${e(intervals[row.interval_days])}</p><p class="shipping-address">${e(row.address || "No delivery address yet")}</p>${refillProgress(row)}${refillSchedule(row)}${paymentSummary(row)}${adminPayment('refill',row)}
+  <p>${e(row.code)} · ${e(intervals[row.interval_days])}</p><p class="shipping-address">${e(row.address || "No delivery address yet")}</p>${refillProgress(row)}${refillSchedule(row)}${paymentSummary(row)}${adminPayment('refill',row)}${row.status === 'requested' ? `<form method="post" action="/admin/refills/delivery" class="order-status"><input type="hidden" name="code" value="${e(row.code)}">${select('delivery_status',"Delivery status",{ pending: 'Not delivered', delivered: 'Delivered' },row.delivery_status || 'pending')}<button class="button outline">Save delivery status</button></form>` : ''}
   </article>`).join('')}</div>` : "<p>No recurring subscriptions yet.</p>"}</section>`
 
 function chatWidget() {
