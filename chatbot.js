@@ -18,7 +18,7 @@ export function mountChat(app, { products, policies, fetchAI = fetch }) {
     if (typeof message !== 'string' || !message.trim() || message.length > 600) {
       return res.status(400).json({ error: 'Enter a question of up to 600 characters.' })
     }
-    if (!process.env.OPENROUTER_API_KEY) return res.status(503).json({ error: 'Our AI assistant is not available yet. Please contact the store for help.' })
+    if (!process.env.CEREBRAS_API_KEY) return res.status(503).json({ error: 'Our AI assistant is not available yet. Please contact the store for help.' })
     const now = Date.now()
     for (const [key, entry] of limits) if (entry.expires <= now) limits.delete(key)
     for (const [key, entry] of conversations) if (entry.expires <= now) conversations.delete(key)
@@ -50,11 +50,11 @@ export function mountChat(app, { products, policies, fetchAI = fetch }) {
       sources.set('policies', { title: 'Store policies', href: '/policies' })
       sources.set('contact', { title: 'Contact Paw&Box', href: '/about#lien-he' })
       sources.set('subscription', { title: 'Delivery subscriptions', href: '/subscription' })
-      const response = await fetchAI('https://openrouter.ai/api/v1/chat/completions', {
+      const response = await fetchAI('https://api.cerebras.ai/v1/chat/completions', {
         method: 'POST', signal: controller.signal,
-        headers: { Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY, 'Content-Type': 'application/json', 'X-Title': 'PawBox shop assistant' },
+        headers: { Authorization: 'Bearer ' + process.env.CEREBRAS_API_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'meta/muse-ember-1.1:free',
+          model: 'inkling-2-small',
           stream: true, max_tokens: 4096,
           response_format: { type: 'json_schema', json_schema: { name: 'shop_answer', strict: true, schema } },
           messages: [
