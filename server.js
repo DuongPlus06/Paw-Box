@@ -131,6 +131,12 @@ transaction(() => {
   }
 })
 
+transaction(() => {
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('refill-management-data-1')").run().changes) {
+    db.exec(readFileSync(resolve(root, 'migrations', 'refill-management-data.sql'), 'utf8'))
+  }
+})
+
 const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
