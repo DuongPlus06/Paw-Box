@@ -311,7 +311,7 @@ const guideForm = (g = {}) => `<form class="form-stack" method="post" enctype="m
 const fold = (title, body) => `<details class="panel admin-fold"><summary>${title}</summary>${body}</details>`
 const subscriptionLabel = row => row.status === 'cancelled' ? "Canceled" : "Noted"
 const subscriptionProduct = row => row.product_name + ' · ' + speciesNames[row.species]
-const subscriptionMessages = { created: "Register for periodic delivery has been saved.", cancelled: "Unsubscribed.", updated: "Registration updated.",
+const subscriptionMessages = { created: "Register for periodic delivery has been saved.", cancelled: "All future refill deliveries have been cancelled.", skipped: "This refill has been skipped. Your next delivery date has been updated; your subscription remains active.", updated: "Registration updated.",
   'card-added': "Card saved.", 'card-removed': "Tag removed.", 'card-selected': "Payment card selected." }
 const refillDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
 function refillSchedule(row) {
@@ -388,7 +388,7 @@ export function subscriptions(products, rows, form, status, error, user, loginHr
       ${textarea('address',"Refill delivery address",row.address,'required rows="2" maxlength="350" autocomplete="shipping street-address"')}
       ${select('interval',"Cycle",intervals,String(row.interval_days))}
       <button class="button primary">Save changes</button></form></details>
-      <form method="post" action="/subscription/cancel"><input type="hidden" name="code" value="${e(row.code)}"><button class="plain remove" aria-label="Cancel subscription for ${e(subscriptionProduct(row))}">Unsubscribe</button></form>` : ''}</article>`).join('') : "<p>You have not signed up for regular delivery yet.</p>"}</section></div></div>`
+      ${row.delivery_status !== 'delivered' && Number.isFinite(row.next_at) ? `<form method="post" action="/subscription/skip"><input type="hidden" name="code" value="${e(row.code)}"><input type="hidden" name="next_at" value="${row.next_at}"><p>Skip this delivery and move the next refill forward by one cycle. Any recorded payment stays with your subscription.</p><button class="button outline">Skip this refill</button></form>` : ''}<details class="subscription-edit"><summary>Cancel all future refills</summary><p>This ends your recurring delivery schedule. Any payment already made must be resolved with the store.</p><form method="post" action="/subscription/cancel"><input type="hidden" name="code" value="${e(row.code)}"><button class="plain remove" aria-label="Cancel subscription for ${e(subscriptionProduct(row))}">Cancel subscription permanently</button></form></details>` : ''}</article>`).join('') : "<p>You have not signed up for regular delivery yet.</p>"}</section></div></div>`
 }
 export function accountAuth(mode, form, message, providers) {
   const register = mode === 'register'

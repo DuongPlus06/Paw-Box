@@ -301,7 +301,7 @@ const payment = (req, body) => {
   if (req.user && !db.prepare('SELECT 1 FROM refill_demo_wallet WHERE user_id=? AND card_id=?').get(req.user.id, card)) return null
   return { payment_method: 'card', payment_status: 'pending', card_label: ui.demoCardTypes[card].label }
 }
-const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at,s.payment_method,s.payment_status, json_extract(c.document,'$.name') AS product_name,
+const subscriptionRows = db.prepare(`SELECT s.code,s.status,s.interval_days,s.address,s.phone,s.next_at,s.payment_method,s.payment_status,s.delivery_status, json_extract(c.document,'$.name') AS product_name,
     json_extract(c.document,'$.species') AS species FROM subscriptions s JOIN catalog c USING(slug)
     WHERE s.user_id=? OR (s.user_id IS NULL AND s.sid=?) ORDER BY s.created DESC, s.rowid DESC`)
 const subscriptionPath = slug => '/subscription' + (validSlug(slug) ? '?product=' + slug : '')
@@ -385,6 +385,18 @@ app.post('/subscription', (req, res) => {
   })
   if (result) return renderSubscriptions(req, res, form, result, 400)
   return res.redirect(303, '/subscription?status=created#dang-ky-cua-ban')
+})
+app.post('/subscription/skip', (req, res) => {
+  if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
+  const code = str(req.body?.code, 80)
+  const expected = int(req.body?.next_at, Number.MAX_SAFE_INTEGER)
+  if (expected === null) return res.sendStatus(400)
+  const updated = db.prepare(`UPDATE subscriptions SET
+    next_at=MAX(next_at,?)+interval_days*86400000,delivery_status='pending'
+    WHERE code=? AND user_id=? AND status='requested' AND next_at=? AND delivery_status='pending'`)
+    .run(Date.now(), code, req.user.id, expected)
+  if (!updated.changes) return renderSubscriptions(req, res, {}, 'This delivery has already been updated or completed. Refresh the page to see your current schedule.', 409)
+  return res.redirect(303, '/subscription?status=skipped#dang-ky-cua-ban')
 })
 app.post('/subscription/cancel', (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
