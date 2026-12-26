@@ -280,7 +280,7 @@ app.get('/find-your-box', (req, res) => {
   const match = options.find(p => p.need === profile.need) || options.find(p => p.need === backup[profile.need])
   return page(req, res, "Find your box", ui.find(profile, valid, match))
 })
-app.get('/guides', (req, res) => page(req, res, "Handbook", ui.guidesPage(articles())))
+app.get('/guides', (req, res) => page(req, res, "Pet care guides", ui.guidesPage(articles())))
 app.get('/guides/:slug', (req, res) => {
   const published = articles()
   const guide = published.find(g => g.slug === req.params.slug)

@@ -690,3 +690,9 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 
 .payment-summary.payment-failed { display:flex; align-items:center; gap:7px; color:#b42318; font-weight:600; }
 .payment-failed svg { flex-shrink:0; }
+
+.supported-cards { padding:12px 14px; border:1px solid var(--line); border-radius:10px; }
+.supported-cards > div { display:flex; align-items:center; gap:12px; margin-top:10px; }
+.supported-cards p,.size-help { font-size:12px; line-height:1.7; color:var(--muted); }
+.about-story h2:not(:first-child) { margin-top:28px; }
+.about-story p,.about-story li { line-height:1.8; }
