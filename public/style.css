@@ -457,8 +457,8 @@ figcaption { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .footer a:hover { color: white; text-decoration: underline; }
 .footer-bottom { border-top: 1px solid #4c6250; margin-top: 23px; padding-top: 13px; display: flex; justify-content: space-between; color: #c8d5c5; font-size: 11px; }
 .footer-bottom span:last-child { display: flex; align-items: center; gap: 5px; }
-.toast { position: fixed; bottom: 16px; right: 16px; z-index: 5; max-width: min(380px,calc(100% - 32px)); border-radius: 10px; padding: 11px 14px; color: white; background: #233e2a; box-shadow: 0 5px 16px #2230222c; font-size: 13px; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s, transform .2s, visibility .2s; }
-.toast.visible { opacity: 1; transform: translateY(0); visibility: visible; }
+.toast { position: fixed; top: max(16px, env(safe-area-inset-top)); bottom: auto; left: 50%; right: auto; z-index: 120; width: max-content; max-width: min(380px,calc(100% - 32px)); border-radius: 10px; padding: 11px 14px; color: white; background: #233e2a; box-shadow: 0 5px 16px #2230222c; font-size: 13px; opacity: 0; visibility: hidden; transform: translate(-50%, -8px); transition: opacity .2s, transform .2s, visibility .2s; }
+.toast.visible { opacity: 1; transform: translate(-50%, 0); visibility: visible; }
 .toast a { margin-left: 8px; color: #ecf5d8; }
 
 @media (min-width: 1550px) {
