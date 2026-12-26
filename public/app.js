@@ -375,13 +375,48 @@ if (shopChat) {
   })
 }
 
-const aboutSections = document.querySelectorAll('[data-about-reveal]')
-if (aboutSections.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const aboutObserver = new IntersectionObserver(entries => {
-    for (const entry of entries) entry.target.classList.toggle('is-visible', entry.isIntersecting)
-  }, { threshold: 0.08 })
-  for (const section of aboutSections) {
-    section.classList.add('about-reveal-ready')
-    aboutObserver.observe(section)
+const aboutPage = document.querySelector('.about-page')
+if (aboutPage && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  aboutPage.classList.add('about-motion')
+  const targets = aboutPage.querySelectorAll('[data-about-reveal] > div, [data-about-reveal] > h2, [data-about-reveal] > p, [data-about-reveal] > span, .about-contact form')
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) entry.target.classList.toggle('motion-visible', entry.isIntersecting)
+  }, { threshold: 0.05 })
+  for (const target of targets) {
+    if (target.querySelector('article')) {
+      for (const [index, card] of [...target.querySelectorAll('article')].entries()) {
+        card.classList.add('about-motion-item')
+        card.style.setProperty('--reveal-delay', (index % 3) * 110 + 'ms')
+        observer.observe(card)
+      }
+    } else {
+      target.classList.add('about-motion-item')
+      observer.observe(target)
+    }
+  }
+  const heroImage = aboutPage.querySelector('.about-hero-image img')
+  let scheduled = false
+  const updateScroll = () => {
+    scheduled = false
+    const rect = aboutPage.querySelector('.about-hero').getBoundingClientRect()
+    if (rect.bottom > 0 && rect.top < innerHeight) heroImage.style.setProperty('--hero-drift', Math.max(-22, Math.min(22, -rect.top * 0.06)) + 'px')
+  }
+  addEventListener('scroll', () => {
+    if (!scheduled) { scheduled = true; requestAnimationFrame(updateScroll) }
+  }, { passive: true })
+  updateScroll()
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    for (const card of aboutPage.querySelectorAll('.about-promise-grid article, .about-service-grid article')) {
+      card.classList.add('about-tilt-card')
+      card.addEventListener('pointermove', event => {
+        const rect = card.getBoundingClientRect()
+        card.style.setProperty('--tilt-x', ((0.5 - (event.clientY - rect.top) / rect.height) * 5) + 'deg')
+        card.style.setProperty('--tilt-y', (((event.clientX - rect.left) / rect.width - 0.5) * 5) + 'deg')
+      })
+      card.addEventListener('pointerleave', () => {
+        card.style.setProperty('--tilt-x', '0deg')
+        card.style.setProperty('--tilt-y', '0deg')
+      })
+    }
   }
 }
