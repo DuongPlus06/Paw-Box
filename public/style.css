@@ -744,3 +744,21 @@ body:has(.shop-chat:not([hidden])) .contact-shortcuts { visibility: hidden; poin
 @media(max-width:900px) { .about-hero,.about-story-section,.about-purpose,.about-contact { gap:32px; } .about-hero-image img { height:380px; } .about-purpose { padding:32px; } .about-journey-grid,.about-promise-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .about-hero,.about-story-section,.about-purpose,.about-contact { grid-template-columns:1fr; } .about-hero { padding-top:36px; } .about-hero-image img { height:340px; border-top-left-radius:80px; } .about-hero-image figcaption { left:12px; bottom:12px; padding:14px; } .about-values-strip { justify-content:flex-start; } .about-story-section,.about-journey { padding:56px 0; } .about-story-photo img { height:320px; } .about-purpose { padding:28px; } .about-promise-grid { grid-template-columns:1fr; } .about-journey-grid { gap:20px; } .about-invitation { margin:56px 0; } }
 @media(prefers-reduced-motion:reduce) { .about-reveal-ready { opacity:1; transform:none; transition:none; } .about-promise-grid article { transition:none; } .about-promise-grid article:hover { transform:none; } }
+
+.about-page { font-family:Arial,Helvetica,sans-serif; }
+.about-page p { color:#3e4c41; font-size:16px; line-height:1.85; }
+.about-purpose p { color:#f2f5ed; }
+.about-purpose h2,.about-purpose h3,.about-purpose .kicker { color:#fffdf8; }
+.about-purpose-cards span { color:#e5eddf; opacity:1; }
+.about-selection { display:grid; grid-template-columns:1fr 1fr; gap:64px; padding:90px 0; }
+.about-selection-steps article { display:flex; gap:20px; padding:24px 0; border-bottom:1px solid var(--line); }
+.about-selection-steps article > span { color:var(--green); background:var(--sage); border-radius:50%; width:42px; height:42px; display:grid; place-items:center; flex:0 0 42px; font-weight:700; }
+.about-selection h3,.about-service h3,.about-future h3 { font-size:21px; margin-bottom:14px; }
+.about-service { padding:48px; border-radius:28px; background:#edf1e6; }
+.about-service-grid,.about-future-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:32px; margin-top:32px; }
+.about-service p + p { margin-top:16px; }
+.about-future { padding:90px 0 20px; }
+.about-future > p { max-width:820px; }
+.about-future article { border-top:2px solid #90a384; padding-top:24px; }
+@media(max-width:900px) { .about-selection { gap:32px; } .about-service { padding:28px; } .about-service-grid { grid-template-columns:1fr; } }
+@media(max-width:600px) { .about-selection,.about-future-grid { grid-template-columns:1fr; } .about-selection,.about-future { padding-top:56px; } }
