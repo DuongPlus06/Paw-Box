@@ -160,6 +160,16 @@ transaction(() => {
     db.prepare("UPDATE subscriptions SET payment_method='cod' WHERE payment_method NOT IN ('cod','card')").run()
   }
 })
+transaction(() => {
+  if (db.prepare("INSERT OR IGNORE INTO metadata VALUES ('custom-refill-interval-1')").run().changes) {
+    const schema = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='subscriptions'").get().sql
+    const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='subscriptions' AND sql IS NOT NULL").all()
+    const nextSchema = schema.replace(/CREATE TABLE subscriptions/i, 'CREATE TABLE subscriptions_custom').replace(/CHECK\(interval_days IN \(14,28\)\)/i, 'CHECK(interval_days BETWEEN 1 AND 365)')
+    db.exec(nextSchema)
+    db.exec('INSERT INTO subscriptions_custom SELECT * FROM subscriptions; DROP TABLE subscriptions; ALTER TABLE subscriptions_custom RENAME TO subscriptions;')
+    for (const index of indexes) db.exec(index.sql)
+  }
+})
 const accounts = createAccounts(db, transaction, publicOrigin)
 const passFile = resolve(data, 'admin-password.txt')
 let password = process.env.ADMIN_PASSWORD
@@ -236,7 +246,7 @@ mountChat(app, { products: list, policies: {
   published_policy_text: ui.policies().replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 10000),
   shipping: { fee_VND: 30000, free_from_VND: 350000 },
   payments: 'COD is paid on receipt. Bank transfer uses Techcombank QR with the order total and order code. The store manually confirms receipt. Card payments are demo only.',
-  subscriptions: 'Eligible products offer 14 or 28 day delivery cycles. Sign in to create, edit or cancel a subscription.',
+  subscriptions: 'Eligible products offer customer-selected delivery cycles from 1 to 365 days. Sign in to create, edit or cancel a subscription.',
   account: 'Register or sign in via /account/login. Use /account/settings for account settings. View purchase history at /account.'
 } })
 
@@ -406,7 +416,7 @@ app.post('/subscription', (req, res) => {
   const pay = ['cod','card'].includes(str(req.body?.payment_method) || 'cod') ? payment(req, req.body) : null
   if (!pay) return renderSubscriptions(req, res, form, "Please select a valid payment method and card.", 400)
   if (!form.name || form.name.length > 120 || form.phone.length > 20 || !validRefillPhone(form.phone) || !form.address || form.address.length > 350 ||
-    !Object.hasOwn(intervals, form.interval) || form.policy !== 'yes') {
+    !(int(form.interval, 365) >= 1) || form.policy !== 'yes') {
     return renderSubscriptions(req, res, form, "Please check your name, phone number, delivery address, period and confirm registration conditions.", 400)
   }
   const result = transaction(() => {
@@ -448,7 +458,7 @@ app.post('/subscription/cancel', (req, res) => {
 app.post('/subscription/edit', (req, res) => {
   if (!req.user) return res.redirect(303, accountLoginURL('/subscription'))
   const { code, address, interval, phone } = fields(req.body || {}, 'code address interval phone', 351)
-  if (!address || address.length > 350 || !Object.hasOwn(intervals, interval) || phone.length > 20 || !validRefillPhone(phone)) {
+  if (!address || address.length > 350 || !(int(interval, 365) >= 1) || phone.length > 20 || !validRefillPhone(phone)) {
     return renderSubscriptions(req, res, {}, "Check phone number, delivery address and period.", 400)
   }
   const days = Number(interval)
