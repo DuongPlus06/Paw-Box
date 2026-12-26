@@ -374,3 +374,18 @@ if (shopChat) {
     button.addEventListener('click', () => { void send(button.dataset.chatPrompt) })
   })
 }
+
+const aboutSections = document.querySelectorAll('[data-about-reveal]')
+if (aboutSections.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const aboutObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.add('is-visible')
+      aboutObserver.unobserve(entry.target)
+    }
+  }, { threshold: 0.08 })
+  for (const section of aboutSections) {
+    if (section.getBoundingClientRect().bottom <= 0) continue
+    section.classList.add('about-reveal-ready')
+    aboutObserver.observe(section)
+  }
+}
